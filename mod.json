@@ -1,0 +1,342 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "tunombre.lite-fps",
+  "name": "Lite FPS + Bismuth Mobile",
+  "version": "v0.4.0",
+  "developer": "TuNombre",
+  "description": "Integrated performance mod combining Lite FPS optimizations with Bismuth Mobile rendering for Geometry Dash 2.2091. Windows x64, Android32 and Android64.",
+  "tags": [
+    "performance",
+    "graphics",
+    "fps",
+    "optimization",
+    "android",
+    "windows",
+    "editor",
+    "online",
+    "configurable"
+  ],
+  "settings": {
+    "title-general": {
+      "type": "title",
+      "name": "GENERAL"
+    },
+    "profile": {
+      "type": "string",
+      "name": "Preset / Perfil",
+      "description": "Intelligent tries to hold the target FPS. Balanced keeps more effects. Aggressive cuts more visual effects. / Inteligente intenta mantener los FPS objetivo. Equilibrado conserva más efectos. Agresivo reduce más efectos.",
+      "default": "Intelligent",
+      "one-of": [
+        "Intelligent",
+        "Balanced",
+        "Aggressive"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "name": "Language / Idioma",
+      "description": "Choose English or Español for Lite FPS messages. / Elige English o Español para los mensajes de Lite FPS.",
+      "default": "Español",
+      "one-of": [
+        "English",
+        "Español"
+      ]
+    },
+    "ultra-low-detail": {
+      "type": "bool",
+      "name": "ULDM - Ultra Low Detail",
+      "description": "Extreme visual reduction for heavy online levels. Hides particle/trail drawing and reduces particle memory. Trigger logic, collisions and player physics remain active. / Reduce al máximo los efectos visuales en niveles online pesados. La lógica de triggers, colisiones y física sigue activa.",
+      "default": false
+    },
+    "title-visual": {
+      "type": "title",
+      "name": "VISUALS"
+    },
+    "cull-particles": {
+      "type": "bool",
+      "name": "Cull Particles / Part.",
+      "description": "Skip particle systems outside the camera view. / Omite partículas fuera de la cámara.",
+      "default": true
+    },
+    "cull-sprites": {
+      "type": "bool",
+      "name": "Cull Sprites / Sprites",
+      "description": "Skip safe off-screen sprite drawing. Batched level objects may not pass through this hook. / Omite sprites fuera de pantalla; los objetos agrupados pueden no pasar por este hook.",
+      "default": true
+    },
+    "cull-editor": {
+      "type": "bool",
+      "name": "Editor Cull / Editor",
+      "description": "Also cull off-screen unbatched sprites in the level editor. Objects are not deleted and remain editable. / Oculta sprites fuera de cámara en el editor; no borra objetos.",
+      "default": true
+    },
+    "no-particles": {
+      "type": "bool",
+      "name": "No Particles / Sin Part.",
+      "description": "Stops particle drawing in gameplay. / Desactiva el dibujo de partículas durante la partida.",
+      "default": false
+    },
+    "reduce-particles": {
+      "type": "bool",
+      "name": "Reduce Part. / Reducir",
+      "description": "Lowers particle counts when new systems are created. / Reduce partículas al crear nuevos sistemas.",
+      "default": true
+    },
+    "particle-quality": {
+      "type": "int",
+      "name": "Quality / Calidad (%)",
+      "description": "Extra particle multiplier. / Multiplicador adicional de partículas.",
+      "default": 85,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "no-trails": {
+      "type": "bool",
+      "name": "No Trails / Sin Estelas",
+      "description": "Hides motion streaks. / Oculta estelas de movimiento.",
+      "default": false
+    },
+    "no-shake": {
+      "type": "bool",
+      "name": "No Shake / Sin Cámara",
+      "description": "Skips camera shake visuals without stopping the trigger itself. / Omite el temblor visual sin detener el trigger.",
+      "default": false
+    },
+    "no-death": {
+      "type": "bool",
+      "name": "No Death FX / Sin Muerte",
+      "description": "Hides the player's death effect only. / Oculta solo el efecto visual de muerte.",
+      "default": false
+    },
+    "trim-trigger-effects": {
+      "type": "bool",
+      "name": "Trim Trigger FX / Efectos",
+      "description": "Under heavy load/ULDM, trims cosmetic shake effects. Move, Rotate, Pulse, Area and other trigger logic is never skipped. / Bajo carga/ULDM reduce temblores visuales; nunca omite la lógica de Move, Rotate, Pulse, Area u otros triggers.",
+      "default": true
+    },
+    "title-smart": {
+      "type": "title",
+      "name": "INTELLIGENT MODE"
+    },
+    "target-fps": {
+      "type": "int",
+      "name": "Target FPS / FPS Meta",
+      "description": "Default 24 FPS target. This is a control target, not an FPS guarantee. / Objetivo predeterminado de 24 FPS; no es una garantía.",
+      "default": 24,
+      "min": 20,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "adaptive-sensitivity": {
+      "type": "int",
+      "name": "Sensitivity / Sensibilidad",
+      "description": "Lower values react sooner to frame drops. / Valores menores reaccionan antes a las caídas.",
+      "default": 106,
+      "min": 100,
+      "max": 140,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "adaptive-interval": {
+      "type": "int",
+      "name": "Check Interval / Intervalo",
+      "description": "How often adaptive quality changes tier. / Frecuencia de ajuste de calidad.",
+      "default": 650,
+      "min": 250,
+      "max": 2500,
+      "control": {
+        "slider": true,
+        "slider-step": 100,
+        "arrows": true,
+        "arrow-step": 100,
+        "input": true
+      }
+    },
+    "budget-intelligent-1": {
+      "type": "int",
+      "name": "Smart Tier 1 / Nivel 1",
+      "description": "Particle budget for mild slowdowns. / Presupuesto ante bajadas leves.",
+      "default": 75,
+      "min": 40,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "budget-intelligent-2": {
+      "type": "int",
+      "name": "Smart Tier 2 / Nivel 2",
+      "description": "Particle budget for heavy slowdowns. / Presupuesto ante bajadas fuertes.",
+      "default": 50,
+      "min": 20,
+      "max": 90,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "budget-intelligent-3": {
+      "type": "int",
+      "name": "Smart Tier 3 / Nivel 3",
+      "description": "Particle budget for extreme slowdowns. / Presupuesto ante bajadas extremas.",
+      "default": 28,
+      "min": 10,
+      "max": 70,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "title-memory": {
+      "type": "title",
+      "name": "LOADING & MEMORY"
+    },
+    "fast-load": {
+      "type": "bool",
+      "name": "Fast Load / Carga Rápida",
+      "description": "Cuts particle allocation during level initialization. It cannot skip object parsing or texture loading. / Reduce asignación de partículas al cargar, pero no omite lectura de objetos ni texturas.",
+      "default": true
+    },
+    "load-particle-budget": {
+      "type": "int",
+      "name": "Load Budget / Presup. Carga",
+      "description": "Particle capacity kept while loading. / Capacidad de partículas durante la carga.",
+      "default": 15,
+      "min": 5,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "max-particles": {
+      "type": "int",
+      "name": "Max Particles / Máx. Part.",
+      "description": "Caps memory use per newly created particle system. / Limita la memoria por nuevo sistema de partículas.",
+      "default": 512,
+      "min": 32,
+      "max": 4096,
+      "control": {
+        "slider": true,
+        "slider-step": 64,
+        "arrows": true,
+        "arrow-step": 64,
+        "input": true
+      }
+    },
+    "budget-aggressive": {
+      "type": "int",
+      "name": "Aggressive Budget / Agresivo",
+      "description": "Particle capacity in Aggressive preset. / Capacidad en el perfil Agresivo.",
+      "default": 18,
+      "min": 5,
+      "max": 50,
+      "control": {
+        "slider": true,
+        "slider-step": 1,
+        "arrows": true,
+        "arrow-step": 1,
+        "input": true
+      }
+    },
+    "budget-balanced": {
+      "type": "int",
+      "name": "Balanced Budget / Equilibrado",
+      "description": "Particle capacity in Balanced preset. / Capacidad en el perfil Equilibrado.",
+      "default": 65,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "title-culling": {
+      "type": "title",
+      "name": "CULLING"
+    },
+    "particle-margin": {
+      "type": "int",
+      "name": "Particle Margin / Margen",
+      "description": "Extra screen margin for particle culling. / Margen extra de seguridad.",
+      "default": 220,
+      "min": 0,
+      "max": 800,
+      "control": {
+        "slider": true,
+        "slider-step": 20,
+        "arrows": true,
+        "arrow-step": 20,
+        "input": true
+      }
+    },
+    "sprite-margin": {
+      "type": "int",
+      "name": "Sprite Margin / Margen",
+      "description": "Extra screen margin for gameplay sprites. / Margen extra para sprites.",
+      "default": 96,
+      "min": 0,
+      "max": 500,
+      "control": {
+        "slider": true,
+        "slider-step": 16,
+        "arrows": true,
+        "arrow-step": 16,
+        "input": true
+      }
+    },
+    "editor-margin": {
+      "type": "int",
+      "name": "Editor Margin / Margen",
+      "description": "Extra margin for editor sprite culling. / Margen extra para el editor.",
+      "default": 64,
+      "min": 0,
+      "max": 300,
+      "control": {
+        "slider": true,
+        "slider-step": 8,
+        "arrows": true,
+        "arrow-step": 8,
+        "input": true
+      }
+    }
+  }
+}
