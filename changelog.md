@@ -1,3 +1,4 @@
+# tweak to trigger rebuild
 ## 0.5.1
 - Added opt-in CPU diagnostics for original Move, Rotate, Transform/Scale, and Area processing passes.
 - Added a Trigger Performance help page and in-game diagnostics toggle. Pulse path remains unprofiled.
