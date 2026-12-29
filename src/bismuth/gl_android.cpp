@@ -5,11 +5,9 @@
 
 #if LFB_PLATFORM_ANDROID
 
-#include <GLES3/gl3.h>
-#include <GLES3/gl3ext.h>
+#include <Geode/Geode.hpp>
 #include <EGL/egl.h>
 #include <android/log.h>
-#include <Geode/Geode.hpp>
 
 #define LOG_TAG "LiteFPS-Bismuth"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)

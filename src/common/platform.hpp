@@ -11,24 +11,16 @@
 
 // Android GLES detection
 #if LFB_PLATFORM_ANDROID
-    #include <GLES3/gl3.h>
-    #include <GLES3/gl3ext.h>
+    // Do NOT include GLES3/gl3.h here - Geode already provides GL headers
+    // Use forward declarations and runtime detection instead
     #define LFB_GLES_AVAILABLE 1
 #else
     #define LFB_GLES_AVAILABLE 0
 #endif
 
-// OpenGL ES version detection
+// OpenGL ES version detection (runtime, not compile-time)
 #if LFB_GLES_AVAILABLE
-    #if defined(GL_VERSION_3_2)
-        #define LFB_GLES_VERSION 32
-    #elif defined(GL_VERSION_3_1)
-        #define LFB_GLES_VERSION 31
-    #elif defined(GL_VERSION_3_0)
-        #define LFB_GLES_VERSION 30
-    #else
-        #define LFB_GLES_VERSION 20
-    #endif
+    #define LFB_GLES_VERSION 30  // Default to 3.0, updated at runtime
 #else
     #define LFB_GLES_VERSION 0
 #endif

@@ -214,7 +214,7 @@ class $modify(CCParticleSystemQuad) {
         CCParticleSystemQuad::draw();
     }
 
-    bool initWithTotalParticles(unsigned int numberOfParticles) {
+    bool initWithTotalParticles(unsigned int numberOfParticles, bool unk) {
         if (isUldmActive() || s_cfg.noParticles) {
             numberOfParticles = 1u;
         } else if (numberOfParticles > 8u) {
@@ -224,7 +224,7 @@ class $modify(CCParticleSystemQuad) {
                 numberOfParticles = std::max(2u, static_cast<unsigned int>(std::floor(numberOfParticles * multiplier)));
             }
         }
-        return CCParticleSystemQuad::initWithTotalParticles(numberOfParticles);
+        return CCParticleSystemQuad::initWithTotalParticles(numberOfParticles, unk);
     }
 };
 
