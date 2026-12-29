@@ -55,9 +55,9 @@ class $modify(LitePlayLayer, PlayLayer) {
         float timer = 0.f;
     };
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
         s_slow = false;
-        return PlayLayer::init(level, useReplay, dontCreateObjects);
+        return PlayLayer::init(level, dontCreateObjects);
     }
 
     void postUpdate(float dt) {
