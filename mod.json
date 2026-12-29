@@ -10,7 +10,7 @@
   "name": "Lite FPS + Bismuth Mobile",
   "version": "v0.6.0-beta",
   "developer": "Lite FPS Project",
-  "description": "PRIVATE ALPHA 3 — Lite FPS + Bismuth Mobile for Geometry Dash 2.2091 / Geode 6.x. Adds persistent profile application so Vanilla, Intelligent, Balanced, Aggressive and Custom update the actual Geode settings and runtime configuration. Includes the opaque project logo, expanded FPS Generator research status, and initial shared-hook build preparation for Windows, Android32/64, macOS and iOS. Trigger internals and custom renderer acceleration remain experimental/unverified; no synthetic frame generation is claimed. Keep private while vanilla-equivalence and device tests are incomplete.",
+  "description": "PRIVATE ALPHA 3 \u2014 Lite FPS + Bismuth Mobile for Geometry Dash 2.2091 / Geode 6.x. Adds persistent profile application so Vanilla, Intelligent, Balanced, Aggressive and Custom update the actual Geode settings and runtime configuration. Includes the opaque project logo, expanded FPS Generator research status, and initial shared-hook build preparation for Windows, Android32/64, macOS and iOS. Trigger internals and custom renderer acceleration remain experimental/unverified; no synthetic frame generation is claimed. Keep private while vanilla-equivalence and device tests are incomplete.",
   "tags": [
     "performance",
     "graphics",
@@ -51,7 +51,7 @@
     "frame-interpolation-lab": {
       "type": "bool",
       "name": "Enable FPS Generator Research Lab",
-      "description": "EXPERIMENTAL — MEASUREMENT ONLY. Records update-delta p50/p95/p99, jitter, target-budget adherence, stutter thresholds, and estimated 1% low. It does NOT generate frames, capture the final framebuffer, or measure physical panel presentation or GPU execution time. Keep disabled for normal play.",
+      "description": "EXPERIMENTAL \u2014 MEASUREMENT ONLY. Records update-delta p50/p95/p99, jitter, target-budget adherence, stutter thresholds, and estimated 1% low. It does NOT generate frames, capture the final framebuffer, or measure physical panel presentation or GPU execution time. Keep disabled for normal play.",
       "default": false
     },
     "title-trigger-diagnostics": {
@@ -137,7 +137,7 @@
     "particle-quality": {
       "type": "int",
       "name": "Particle Quality",
-      "description": "30% (minimum) = strongest extra reduction in new particle capacity when a reducing mode is active. 100% (maximum) = no extra reduction from this slider. It does not increase capacity beyond the game’s original request. Presets may override this value; it is intended mainly for Custom mode.",
+      "description": "30% (minimum) = strongest extra reduction in new particle capacity when a reducing mode is active. 100% (maximum) = no extra reduction from this slider. It does not increase capacity beyond the game\u2019s original request. Presets may override this value; it is intended mainly for Custom mode.",
       "default": 100,
       "min": 30,
       "max": 100,
@@ -393,5 +393,6 @@
         "input": true
       }
     }
-  }
+  },
+  "flags": ""
 }
