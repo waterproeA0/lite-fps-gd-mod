@@ -58,13 +58,48 @@ Aislar y adaptar el backend de renderizado de Bismuth para Android OpenGL ES, el
 - ✅ MemoryPressure tracking basado en frame-time
 - ✅ Sin métricas falsas de GPU/RAM
 
+## Trabajo realizado en Phase 2 (continuación)
+
+### 6. Trigger optimization stubs
+- ✅ Todos los 16 triggers identificados con fallback documentado
+- ✅ Move, Rotate, Scale, Pulse, Color, Alpha, Follow, Spawn, Stop, Toggle
+- ✅ Camera triggers
+- ✅ Area Move, Area Rotate, Area Scale, Area Fade, Area Tint
+- ✅ Cada stub documenta: estrategia, invariantes, fallback
+- ⚠️ Optimización real requiere auditoría de semántica GD 2.2091
+
+### 7. Object batching (stub)
+- ✅ Estructura de directorio creada
+- ✅ Bismuth ObjectBatch/ObjectSorter identificados
+- ⚠️ Integración con pipeline GLES pendiente de pruebas visuales
+
+### 8. Shaders GLES
+- ✅ 6 shaders GLES 3.0 creados en resources/shaders/gles/
+- ✅ objectDrawing.vert reescrito sin SSBO (standard vertex attributes)
+- ✅ differenceMode.frag, overdrawView.frag, basic.vert/frag, objectDrawing.frag
+- ⚠️ Compute shader (objectCulling.comp) guardado para GLES 3.1+
+
+### 9. Memory management
+- ✅ SafePool template para reutilización de buffers
+- ✅ MemoryPressure tracking basado en frame-time
+- ✅ Sin métricas falsas de GPU/RAM
+
 ## Pendiente para Phase 2
 
-- [ ] Crear shaders GLES-compatibles en resources/shaders/gles/
-- [ ] Implementar renderer GLES básico (sin compute)
-- [ ] Añadir detección de capacidades en tiempo de ejecución
-- [ ] Probar en dispositivo real (GLES 3.0 y 3.1+)
-- [ ] Documentar limitaciones de cada ruta
+- [x] Crear shaders GLES-compatibles en resources/shaders/gles/
+- [ ] Implementar renderer GLES básico (sin compute) - Requiere pruebas visuales
+- [ ] Añadir detección de capacidades en tiempo de ejecución - Parcialmente implementado
+- [ ] Probar en dispositivo real (GLES 3.0 y 3.1+) - No disponible en entorno
+- [ ] Documentar limitaciones de cada ruta - En progreso
+- [ ] Integrar object batching con pipeline GLES - Pendiente de pruebas
+- [ ] Implementar trigger optimizations con equivalencia verificada - Stubs con fallback
+
+## Notas
+
+- El modo inteligente usa frame-time como señal primaria (no métricas GPU/RAM inventadas)
+- Los triggers están como stubs con fallback al comportamiento original
+- No se garantiza un FPS específico
+- Object batching de Bismuth requiere pruebas visuales frame-by-frame antes de activar
 
 ## Notas
 

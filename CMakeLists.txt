@@ -31,6 +31,7 @@ if (WIN32)
 else()
     list(APPEND SOURCES
         src/bismuth/gl_android.cpp
+        src/bismuth/batching.cpp
     )
 endif()
 
