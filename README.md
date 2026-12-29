@@ -1,4 +1,4 @@
-# Lite FPS + Bismuth Mobile 0.4.0
+# Lite FPS + Bismuth Mobile 0.4.3
 
 Integrated performance mod combining **Lite FPS** optimizations with **Bismuth Mobile** rendering for Geometry Dash 2.2091.
 

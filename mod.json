@@ -6,7 +6,7 @@
   },
   "id": "tunombre.lite-fps",
   "name": "Lite FPS + Bismuth Mobile",
-  "version": "v0.4.0",
+  "version": "v0.4.3",
   "developer": "TuNombre",
   "description": "Integrated performance mod combining Lite FPS optimizations with Bismuth Mobile rendering for Geometry Dash 2.2091. Windows x64, Android32 and Android64.",
   "tags": [
