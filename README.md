@@ -1,4 +1,8 @@
-# Lite FPS + Bismuth Mobile 0.6.0 Alpha 3 (Private)
+# Lite FPS + Bismuth Mobile 0.6.0 Beta (Private)
+
+## 0.6.0 Beta
+
+This is the **third iteration** of the 0.6.0 series (following `v0.6.0-alpha.1` and `v0.6.0-alpha.2`). It adds Trigger Diagnostics refinements, Frame Lab research telemetry, and expands the private build matrix to Windows x64, Android32/64, macOS, and iOS. The mod remains measurement‑only; no native trigger replacement or live renderer integration exists yet.
 
 A Geometry Dash 2.2091 / Geode 6.x performance and visual-workload mod. The Android path targets OpenGL ES; Vulkan is not required.
 
