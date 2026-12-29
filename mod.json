@@ -1,0 +1,348 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "tunombre.lite-fps",
+  "name": "Lite FPS + Bismuth Mobile",
+  "version": "v0.4.6",
+  "developer": "TuNombre",
+  "description": "Lite FPS stability and configuration improvements for Geometry Dash 2.2091. Android uses OpenGL ES. Frame generation and Bismuth replacement rendering are not implemented.",
+  "tags": [
+    "performance",
+    "graphics",
+    "fps",
+    "optimization",
+    "android",
+    "windows",
+    "editor",
+    "online",
+    "configurable"
+  ],
+  "settings": {
+    "title-general": {
+      "type": "title",
+      "name": "GENERAL / GENERAL",
+      "description": "Main profile, language, and quick visual mode. / Perfil principal, idioma y modo visual rápido."
+    },
+    "profile": {
+      "type": "string",
+      "name": "Preset / Perfil",
+      "description": "EN: Intelligent adapts particle work only after sustained frame-time pressure. Balanced mildly reduces the capacity of newly created particle systems. Aggressive heavily reduces particle drawing and hides trails. Custom uses your individual settings. The selected preset is applied when a level starts and refreshed during gameplay.\nES: Inteligente adapta las partículas cuando la caída de tiempo de frame se mantiene. Equilibrado reduce moderadamente la capacidad de los sistemas de partículas nuevos. Agresivo reduce mucho el dibujo de partículas y oculta estelas. Personalizado usa tus ajustes individuales. El perfil se aplica al iniciar un nivel y se actualiza durante la partida.",
+      "default": "Intelligent",
+      "one-of": [
+        "Intelligent",
+        "Balanced",
+        "Aggressive",
+        "Custom"
+      ]
+    },
+    "language": {
+      "type": "bool",
+      "name": "Language / Idioma: English or Español",
+      "description": "EN: OFF = English, ON = Spanish for the Lite FPS help popup and diagnostic messages. Geode’s built-in setting names/descriptions remain bilingual because they are static mod metadata.\nES: DESACTIVADO = inglés, ACTIVADO = español para la ventana de ayuda y los mensajes de diagnóstico de Lite FPS. Los nombres y descripciones nativos de Geode permanecen bilingües porque son metadatos estáticos.",
+      "default": false
+    },
+    "ultra-low-detail": {
+      "type": "bool",
+      "name": "ULDM - Ultra Low Detail",
+      "description": "EN: ON hides particle/trail visuals and strongly reduces particle capacity for newly created systems. OFF restores normal drawing for future frames/systems; particle capacities already allocated cannot be grown again. Triggers, collisions, and physics remain active.\nES: ACTIVADO oculta partículas/estelas y reduce mucho la capacidad de sistemas nuevos. DESACTIVADO restaura el dibujo normal en los siguientes frames/sistemas; la capacidad ya asignada no puede aumentarse de nuevo. Triggers, colisiones y física siguen activos.",
+      "default": false
+    },
+    "title-visual": {
+      "type": "title",
+      "name": "VISUALS / VISUALES",
+      "description": "Visual effects controls. / Controles de efectos visuales."
+    },
+    "cull-particles": {
+      "type": "bool",
+      "name": "Cull Particles / Recortar partículas",
+      "description": "EN: ON skips particle systems outside the camera view, with the margin below. OFF draws them normally. This requires extra bounds calculations; keep OFF on light levels.\nES: ACTIVADO omite sistemas de partículas fuera de cámara usando el margen inferior. DESACTIVADO los dibuja normalmente. Requiere cálculos extra de límites; déjalo desactivado en niveles ligeros.",
+      "default": false
+    },
+    "cull-sprites": {
+      "type": "bool",
+      "name": "Cull Sprites / Recortar sprites",
+      "description": "EN: ON skips eligible unbatched sprites outside the view. OFF draws them normally. Batched level objects may bypass this hook; check for missing HUD/effects before keeping it enabled.\nES: ACTIVADO omite sprites compatibles fuera de cámara. DESACTIVADO los dibuja normalmente. Los objetos agrupados pueden evitar este hook; comprueba que no falten HUD/efectos antes de dejarlo activo.",
+      "default": false
+    },
+    "cull-editor": {
+      "type": "bool",
+      "name": "Editor Cull / Recorte del editor",
+      "description": "EN: ON also skips eligible off-screen sprites in the editor; objects are not deleted. OFF keeps normal editor drawing. Some editor visuals may be outside the sprite hook.\nES: ACTIVADO también omite sprites compatibles fuera de cámara en el editor; no borra objetos. DESACTIVADO conserva el dibujo normal. Algunos elementos del editor pueden no pasar por este hook.",
+      "default": false
+    },
+    "no-particles": {
+      "type": "bool",
+      "name": "No Particles / Sin partículas",
+      "description": "EN: ON skips particle rendering during gameplay; OFF draws particles. It does not stop trigger logic or collisions, but the level will look different while enabled.\nES: ACTIVADO omite el renderizado de partículas durante la partida; DESACTIVADO las dibuja. No detiene triggers ni colisiones, pero cambia el aspecto del nivel.",
+      "default": false
+    },
+    "reduce-particles": {
+      "type": "bool",
+      "name": "Reduce Particles / Reducir partículas",
+      "description": "EN: ON lowers the capacity of particle systems when they are created. OFF keeps the original capacity for newly created systems. Existing systems are not resized retroactively.\nES: ACTIVADO reduce la capacidad de los sistemas de partículas al crearlos. DESACTIVADO conserva la capacidad original en sistemas nuevos. Los sistemas existentes no se redimensionan retroactivamente.",
+      "default": false
+    },
+    "particle-quality": {
+      "type": "int",
+      "name": "Particle Quality / Calidad de partículas (%)",
+      "description": "EN: 30% (minimum) = strongest extra reduction in new particle capacity when a reducing mode is active. 100% (maximum) = no extra reduction from this slider. It does not increase capacity beyond the game’s original request.\nES: 30% (mínimo) = mayor reducción adicional de partículas nuevas cuando hay un modo de reducción activo. 100% (máximo) = este control no añade reducción. No supera la capacidad solicitada originalmente por el juego.\\nEN: Presets may override this value; it is intended mainly for Custom mode.\\nES: Los perfiles pueden sustituir este valor; está pensado principalmente para el modo Personalizado.",
+      "default": 100,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "no-trails": {
+      "type": "bool",
+      "name": "No Trails / Sin estelas",
+      "description": "EN: ON hides motion streaks during gameplay; OFF draws them normally. This is visual-only.\nES: ACTIVADO oculta las estelas de movimiento durante la partida; DESACTIVADO las dibuja normalmente. Solo cambia lo visual.",
+      "default": false
+    },
+    "no-shake": {
+      "type": "bool",
+      "name": "No Shake / Sin temblor de cámara",
+      "description": "EN: ON skips the camera-shake visual effect; OFF keeps it. The trigger still executes, but the screen does not shake while enabled.\nES: ACTIVADO omite el efecto visual de temblor; DESACTIVADO lo conserva. El trigger sigue ejecutándose, pero la pantalla no tiembla mientras esté activo.",
+      "default": false
+    },
+    "no-death": {
+      "type": "bool",
+      "name": "No Death FX / Sin efecto de muerte",
+      "description": "EN: ON hides the player death effect in gameplay; OFF shows it. It does not prevent death, change collisions, or modify checkpoints.\nES: ACTIVADO oculta el efecto visual de muerte; DESACTIVADO lo muestra. No evita la muerte ni cambia colisiones o checkpoints.",
+      "default": false
+    },
+    "trim-trigger-effects": {
+      "type": "bool",
+      "name": "Trim Trigger FX / Reducir efectos de triggers",
+      "description": "EN: ON lets heavy-load/ULDM modes omit cosmetic camera shake. OFF preserves that visual effect. Move, Rotate, Scale, Pulse, Area and other trigger logic is never skipped by this option.\nES: ACTIVADO permite que los modos de carga alta/ULDM omitan el temblor decorativo de cámara. DESACTIVADO conserva ese efecto. Esta opción nunca omite la lógica de Move, Rotate, Scale, Pulse, Area u otros triggers.",
+      "default": true
+    },
+    "title-smart": {
+      "type": "title",
+      "name": "INTELLIGENT MODE / MODO INTELIGENTE",
+      "description": "Adaptive particle controls. These values do not unlock FPS or change the screen refresh rate. / Controles adaptativos de partículas. Estos valores no desbloquean FPS ni cambian los Hz de pantalla."
+    },
+    "target-fps": {
+      "type": "string",
+      "name": "Adaptive Target FPS / FPS objetivo adaptativo",
+      "description": "EN: 24 FPS (minimum) is the most permissive target and may reduce visual quality later; 120 FPS (maximum) is the strictest target and may trigger reductions sooner. This only controls Intelligent mode adaptation; it does NOT cap/unlock game FPS or change Android refresh rate.\nES: 24 FPS (mínimo) es el objetivo más permisivo y puede reducir calidad más tarde; 120 FPS (máximo) es el más exigente y puede activar reducciones antes. Solo controla la adaptación Inteligente; NO limita/desbloquea los FPS del juego ni cambia los Hz de Android.",
+      "default": "30",
+      "one-of": [
+        "24",
+        "30",
+        "45",
+        "60",
+        "90",
+        "120"
+      ],
+      "control": {
+        "arrows": true,
+        "arrow-step": 1,
+        "input": false
+      }
+    },
+    "adaptive-sensitivity": {
+      "type": "int",
+      "name": "Sensitivity / Sensibilidad",
+      "description": "EN: 100 (minimum) = reacts sooner to sustained slowdowns. 140 (maximum) = more tolerant; reductions start later. This changes the trigger threshold, not game speed.\nES: 100 (mínimo) = reacciona antes ante caídas sostenidas. 140 (máximo) = más tolerante; las reducciones empiezan más tarde. Cambia el umbral, no la velocidad del juego.",
+      "default": 106,
+      "min": 100,
+      "max": 140,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "adaptive-interval": {
+      "type": "int",
+      "name": "Check Interval / Intervalo de comprobación (ms)",
+      "description": "EN: 250 ms (minimum) = reevaluates quality more often and reacts faster, but changes tiers more frequently. 2500 ms (maximum) = checks less often and reacts more slowly/stably.\nES: 250 ms (mínimo) = revisa la calidad más seguido y reacciona antes, pero puede cambiar de nivel con más frecuencia. 2500 ms (máximo) = revisa menos y reacciona más lento/estable.",
+      "default": 650,
+      "min": 250,
+      "max": 2500,
+      "control": {
+        "slider": true,
+        "slider-step": 100,
+        "arrows": true,
+        "arrow-step": 100,
+        "input": true
+      }
+    },
+    "budget-intelligent-1": {
+      "type": "int",
+      "name": "Smart Tier 1 / Nivel inteligente 1 (%)",
+      "description": "EN: 40% (minimum) = stronger particle reduction during mild slowdowns. 100% (maximum) = no reduction from this tier. Applies to newly created particle systems.\nES: 40% (mínimo) = mayor reducción durante bajadas leves. 100% (máximo) = este nivel no reduce partículas. Se aplica a sistemas nuevos.",
+      "default": 75,
+      "min": 40,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "budget-intelligent-2": {
+      "type": "int",
+      "name": "Smart Tier 2 / Nivel inteligente 2 (%)",
+      "description": "EN: 20% (minimum) = stronger particle reduction during heavy slowdowns. 90% (maximum) = mild reduction. Applies to newly created particle systems; tier 2 also throttles some particle drawing.\nES: 20% (mínimo) = mayor reducción durante bajadas fuertes. 90% (máximo) = reducción leve. Se aplica a sistemas nuevos; el nivel 2 también limita parte del dibujo de partículas.",
+      "default": 50,
+      "min": 20,
+      "max": 90,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "budget-intelligent-3": {
+      "type": "int",
+      "name": "Smart Tier 3 / Nivel inteligente 3 (%)",
+      "description": "EN: 10% (minimum) = strongest particle-capacity reduction during extreme slowdowns. 70% (maximum) = less reduction. Tier 3 also skips more particle draw calls, so visual changes are more noticeable.\nES: 10% (mínimo) = mayor reducción de capacidad ante caídas extremas. 70% (máximo) = menor reducción. El nivel 3 también omite más dibujos de partículas, por lo que el cambio visual es más notable.",
+      "default": 28,
+      "min": 10,
+      "max": 70,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "title-memory": {
+      "type": "title",
+      "name": "LOADING & MEMORY / CARGA Y MEMORIA",
+      "description": "Particle allocation controls. These do not guarantee lower total RAM for every level. / Controles de asignación de partículas. No garantizan menos RAM total en todos los niveles."
+    },
+    "fast-load": {
+      "type": "bool",
+      "name": "Fast Load / Carga rápida",
+      "description": "EN: ON applies the load-particle budget while the level is initializing, reducing capacity for particle systems created during that period. OFF keeps original capacity during loading. It cannot skip object parsing or texture loading.\nES: ACTIVADO aplica el presupuesto de carga mientras se inicializa el nivel, reduciendo la capacidad de sistemas de partículas creados en ese periodo. DESACTIVADO conserva la capacidad original durante la carga. No omite lectura de objetos ni texturas.",
+      "default": false
+    },
+    "load-particle-budget": {
+      "type": "int",
+      "name": "Load Budget / Presupuesto de carga (%)",
+      "description": "EN: 5% (minimum) = smallest particle capacity during Fast Load. 60% (maximum) = retains more particles and visual detail but saves less allocation. Used only while Fast Load is ON.\nES: 5% (mínimo) = menor capacidad de partículas durante Carga rápida. 60% (máximo) = conserva más partículas y detalle, pero ahorra menos asignación. Solo se usa con Carga rápida ACTIVADA.",
+      "default": 15,
+      "min": 5,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "max-particles": {
+      "type": "int",
+      "name": "Max Particles / Máximo de partículas por sistema",
+      "description": "EN: 32 (minimum) = strict cap and strongest memory saving per newly created system, with bigger visual changes. 4096 (maximum) = allows more particles and preserves detail, but may use more memory.\nES: 32 (mínimo) = límite estricto y mayor ahorro de memoria por sistema nuevo, con más cambios visuales. 4096 (máximo) = permite más partículas y conserva detalle, pero puede usar más memoria.",
+      "default": 4096,
+      "min": 32,
+      "max": 4096,
+      "control": {
+        "slider": true,
+        "slider-step": 64,
+        "arrows": true,
+        "arrow-step": 64,
+        "input": true
+      }
+    },
+    "budget-aggressive": {
+      "type": "int",
+      "name": "Aggressive Budget / Presupuesto agresivo (%)",
+      "description": "EN: 5% (minimum) = extreme particle reduction in Aggressive mode. 50% (maximum) = keeps more particles and detail, with less reduction.\nES: 5% (mínimo) = reducción extrema de partículas en modo Agresivo. 50% (máximo) = conserva más partículas y detalle, con menor reducción.\\nEN: Aggressive preset uses this budget with its own per-system cap; it is not multiplied by the generic particle-quality slider.\\nES: El perfil Agresivo usa este presupuesto junto con su propio límite por sistema; no se multiplica por el deslizador general de calidad.",
+      "default": 18,
+      "min": 5,
+      "max": 50,
+      "control": {
+        "slider": true,
+        "slider-step": 1,
+        "arrows": true,
+        "arrow-step": 1,
+        "input": true
+      }
+    },
+    "budget-balanced": {
+      "type": "int",
+      "name": "Balanced Budget / Presupuesto equilibrado (%)",
+      "description": "EN: 30% (minimum) = stronger reduction in Balanced mode. 100% (maximum) = no reduction from this budget. The actual effect is limited to newly created particle systems.\nES: 30% (mínimo) = mayor reducción en modo Equilibrado. 100% (máximo) = este presupuesto no reduce partículas. El efecto real se limita a sistemas nuevos.\\nEN: Balanced applies this percentage to newly created systems; it does not resize systems already running.\\nES: Equilibrado aplica este porcentaje a sistemas nuevos; no redimensiona los que ya están activos.",
+      "default": 85,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "title-culling": {
+      "type": "title",
+      "name": "CULLING / RECORTE FUERA DE CÁMARA",
+      "description": "Margins control how far outside the screen an object must be before its drawing is skipped. / Los márgenes controlan cuánto debe alejarse un objeto de la pantalla antes de omitir su dibujo."
+    },
+    "particle-margin": {
+      "type": "int",
+      "name": "Particle Margin / Margen de partículas (px)",
+      "description": "EN: 0 (minimum) = culls as soon as a particle system is outside the viewport; stronger culling but greater risk of edge pop-in. 800 (maximum) = keeps a large safety margin, culls fewer systems and usually saves less work. Only used when Cull Particles is ON.\nES: 0 (mínimo) = recorta apenas el sistema sale de la pantalla; recorte mayor pero más riesgo de aparición/desaparición en el borde. 800 (máximo) = conserva un margen amplio, recorta menos y normalmente ahorra menos trabajo. Solo se usa con Recortar partículas ACTIVADO.",
+      "default": 220,
+      "min": 0,
+      "max": 800,
+      "control": {
+        "slider": true,
+        "slider-step": 20,
+        "arrows": true,
+        "arrow-step": 20,
+        "input": true
+      }
+    },
+    "sprite-margin": {
+      "type": "int",
+      "name": "Sprite Margin / Margen de sprites (px)",
+      "description": "EN: 0 (minimum) = culls eligible sprites close to the screen edge; stronger culling, possible edge pop-in. 500 (maximum) = keeps sprites longer and culls fewer. Only used when Cull Sprites is ON.\nES: 0 (mínimo) = recorta sprites compatibles cerca del borde; mayor recorte, posible aparición/desaparición en el borde. 500 (máximo) = conserva los sprites por más tiempo y recorta menos. Solo se usa con Recortar sprites ACTIVADO.",
+      "default": 96,
+      "min": 0,
+      "max": 500,
+      "control": {
+        "slider": true,
+        "slider-step": 16,
+        "arrows": true,
+        "arrow-step": 16,
+        "input": true
+      }
+    },
+    "editor-margin": {
+      "type": "int",
+      "name": "Editor Margin / Margen del editor (px)",
+      "description": "EN: 0 (minimum) = culls eligible editor sprites as soon as they leave the viewport. 300 (maximum) = keeps more off-screen editor sprites visible and culls less. Only used when Editor Cull is ON.\nES: 0 (mínimo) = recorta sprites compatibles del editor apenas salen de la pantalla. 300 (máximo) = conserva visibles más sprites fuera de cámara y recorta menos. Solo se usa con Recorte del editor ACTIVADO.",
+      "default": 64,
+      "min": 0,
+      "max": 300,
+      "control": {
+        "slider": true,
+        "slider-step": 8,
+        "arrows": true,
+        "arrow-step": 8,
+        "input": true
+      }
+    }
+  }
+}
