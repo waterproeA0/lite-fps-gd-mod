@@ -4,7 +4,6 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/GameObject.hpp>
 
 using namespace geode::prelude;
 
@@ -69,37 +68,6 @@ class $modify(PlayerObject) {
     void playDeathEffect() {
         if (PlayLayer::get() && on("no-death")) return;
         PlayerObject::playDeathEffect();
-    }
-};
-
-// ==================== GLOW DE OBJETOS ====================
-// Usamos m_hasNoGlow (miembro real de GameObject) + removeGlow
-class $modify(GameObject) {
-    void update(float dt) {
-        GameObject::update(dt);
-        if (on("no-glow") || s_slow) {
-            if (!this->m_hasNoGlow) {
-                this->m_hasNoGlow = true;
-                this->removeGlow();
-            }
-        }
-    }
-
-    // También al crear/añadir glow
-    void addGlow(std::string frame) {
-        if (on("no-glow") || s_slow) {
-            this->m_hasNoGlow = true;
-            return;
-        }
-        GameObject::addGlow(frame);
-    }
-
-    void createGlow(std::string frame) {
-        if (on("no-glow") || s_slow) {
-            this->m_hasNoGlow = true;
-            return;
-        }
-        GameObject::createGlow(frame);
     }
 };
 
