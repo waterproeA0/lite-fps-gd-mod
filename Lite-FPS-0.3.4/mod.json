@@ -1,0 +1,283 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "tunombre.lite-fps",
+  "name": "Lite FPS",
+  "version": "v0.3.4",
+  "developer": "TuNombre",
+  "description": "Configurable performance optimizations for Geometry Dash 2.2091: Windows x64, Android ARMv7 and ARM64.",
+  "tags": [
+    "performance",
+    "graphics",
+    "fps",
+    "optimization",
+    "android",
+    "windows",
+    "android32",
+    "android64",
+    "configurable"
+  ],
+  "settings": {
+    "title-profile": {
+      "type": "title",
+      "name": "Performance profile / Perfil de rendimiento",
+      "description": "Choose the overall optimization behavior / Elige el comportamiento general de optimización."
+    },
+    "profile": {
+      "type": "string",
+      "name": "Preset / Preajuste",
+      "description": "Intelligent adapts visual effects to frame time. Balanced keeps more effects. Aggressive removes more effects for performance. / Inteligente adapta los efectos al rendimiento. Equilibrado conserva más efectos. Agresivo elimina más efectos para priorizar rendimiento.",
+      "default": "Intelligent",
+      "one-of": [
+        "Intelligent",
+        "Balanced",
+        "Aggressive"
+      ]
+    },
+    "language-spanish": {
+      "type": "bool",
+      "name": "Use Spanish / Usar español",
+      "description": "Switches Lite FPS status/log messages between Spanish and English. Geode setting labels remain bilingual. / Cambia los mensajes de estado/registro de Lite FPS entre español e inglés. Las etiquetas de Geode permanecen bilingües.",
+      "default": true
+    },
+    "title-visual": {
+      "type": "title",
+      "name": "Visual optimizations / Optimizaciones visuales"
+    },
+    "cull": {
+      "type": "bool",
+      "name": "Cull off-screen particles / Culling de partículas fuera de pantalla",
+      "description": "Skips particle and motion-streak draws outside the camera with a wide safety margin. / Omite el dibujo de partículas y estelas fuera de cámara con un margen de seguridad amplio.",
+      "default": true
+    },
+    "cull-sprites": {
+      "type": "bool",
+      "name": "Cull off-screen sprites / Culling de sprites fuera de pantalla",
+      "description": "Skips off-screen unbatched sprites and sprites with zero render area. Geometry Dash batches most normal level objects, so this is mainly for HUD, effects and modded sprites. It never changes collisions or object updates. / Omite sprites sin lote fuera de cámara o sin área visible. Geometry Dash agrupa la mayoría de objetos normales del nivel, por lo que esto ayuda sobre todo con HUD, efectos y sprites de otros mods. No cambia colisiones ni actualizaciones.",
+      "default": true
+    },
+    "no-particles": {
+      "type": "bool",
+      "name": "Disable particles / Desactivar partículas",
+      "description": "Disables particle-system drawing during gameplay. / Desactiva el dibujo de sistemas de partículas durante la partida.",
+      "default": false
+    },
+    "reduce-particles": {
+      "type": "bool",
+      "name": "Reduce particle count / Reducir cantidad de partículas",
+      "description": "Creates fewer particles in newly initialized systems. / Crea menos partículas en los nuevos sistemas.",
+      "default": true
+    },
+    "particle-quality": {
+      "type": "int",
+      "name": "Particle quality / Calidad de partículas (%)",
+      "description": "Manual multiplier applied to the profile particle budget. / Multiplicador manual aplicado al presupuesto de partículas del perfil.",
+      "default": 100,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "no-trails": {
+      "type": "bool",
+      "name": "Disable motion trails / Desactivar estelas",
+      "description": "Disables CCMotionStreak drawing. / Desactiva el dibujo de estelas CCMotionStreak.",
+      "default": false
+    },
+    "no-shake": {
+      "type": "bool",
+      "name": "Disable camera shake / Desactivar temblor de cámara",
+      "description": "Skips camera-shake requests. / Omite las solicitudes de temblor de cámara.",
+      "default": false
+    },
+    "no-death": {
+      "type": "bool",
+      "name": "Disable death effect / Desactivar efecto de muerte",
+      "description": "Skips the player's death effect. / Omite el efecto de muerte del jugador.",
+      "default": false
+    },
+    "title-adaptive": {
+      "type": "title",
+      "name": "Intelligent mode / Modo inteligente"
+    },
+    "target-fps": {
+      "type": "int",
+      "name": "Target FPS / FPS objetivo",
+      "description": "Intelligent mode starts reducing effects when the smoothed frame rate falls below this target. / El modo inteligente empieza a reducir efectos cuando los FPS suavizados caen por debajo de este objetivo.",
+      "default": 60,
+      "min": 30,
+      "max": 240,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "title-load": {
+      "type": "title",
+      "name": "Level loading / Carga de niveles"
+    },
+    "fast-load": {
+      "type": "bool",
+      "name": "Reduce effects while loading / Reducir efectos al cargar",
+      "description": "Temporarily reduces particle allocations during level creation and suppresses selected visual effects while PlayLayer initializes. It cannot skip level parsing/object creation. / Reduce temporalmente asignaciones de partículas y ciertos efectos mientras se inicializa PlayLayer. No puede saltarse el análisis ni la creación de objetos del nivel.",
+      "default": true
+    },
+    "load-particle-budget": {
+      "type": "int",
+      "name": "Loading particle budget / Presupuesto de partículas al cargar (%)",
+      "description": "Particle capacity kept while the level is being created. Lower values can reduce particle allocation work and memory use, but simplify effects in that level. / Capacidad de partículas conservada mientras se crea el nivel. Un valor menor puede reducir trabajo de asignación y memoria, pero simplifica los efectos de ese nivel.",
+      "default": 20,
+      "min": 10,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "title-resolution": {
+      "type": "title",
+      "name": "Resolution scale / Escala de resolución"
+    },
+    "resolution-scale": {
+      "type": "int",
+      "name": "Resolution scale / Escala de resolución (%)",
+      "description": "Experimental Cocos2d content-scale control (40–100%). This is not a native framebuffer resolution switch and may affect asset/UI sizing. Use 100% if anything looks wrong. / Control experimental de escala de contenido Cocos2d (40–100%). No cambia la resolución nativa del framebuffer y puede afectar recursos/interfaz. Usa 100% si algo se ve mal.",
+      "default": 100,
+      "min": 40,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      },
+      "requires-restart": true
+    },
+    "cull-particle-margin": {
+      "type": "int",
+      "name": "Particle culling margin / Margen de culling de partículas",
+      "description": "Extra safe screen margin before particles are culled. Higher values preserve more off-screen effects. / Margen de seguridad antes de ocultar partículas fuera de pantalla. Un valor mayor conserva más efectos.",
+      "default": 300,
+      "min": 0,
+      "max": 1000,
+      "control": {
+        "slider": true,
+        "slider-step": 25,
+        "arrows": true,
+        "arrow-step": 25,
+        "input": true
+      }
+    },
+    "cull-sprite-margin": {
+      "type": "int",
+      "name": "Sprite culling margin / Margen de culling de sprites",
+      "description": "Extra safe screen margin before unbatched sprites are culled. / Margen de seguridad antes de ocultar sprites fuera de pantalla.",
+      "default": 128,
+      "min": 0,
+      "max": 600,
+      "control": {
+        "slider": true,
+        "slider-step": 16,
+        "arrows": true,
+        "arrow-step": 16,
+        "input": true
+      }
+    },
+    "adaptive-threshold": {
+      "type": "int",
+      "name": "Adaptive sensitivity / Sensibilidad inteligente (%)",
+      "description": "How far frame time may exceed the target before reducing effects. Lower values react sooner. / Cuánto puede superar el tiempo de fotograma al objetivo antes de reducir efectos. Valores bajos reaccionan antes.",
+      "default": 112,
+      "min": 102,
+      "max": 150,
+      "control": {
+        "slider": true,
+        "slider-step": 2,
+        "arrows": true,
+        "arrow-step": 2,
+        "input": true
+      }
+    },
+    "enable-adaptive": {
+      "type": "bool",
+      "name": "Enable adaptive adjustment / Activar ajuste inteligente",
+      "description": "Allow Intelligent preset to automatically lower and restore visual effects. / Permite que el perfil Inteligente reduzca y restaure efectos automáticamente.",
+      "default": true
+    },
+    "aggressive-particle-budget": {
+      "type": "int",
+      "name": "Aggressive particle budget / Presupuesto de partículas agresivo",
+      "description": "Particle capacity kept by Aggressive profile. / Capacidad de partículas conservada por el perfil Agresivo.",
+      "default": 30,
+      "min": 10,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "balanced-particle-budget": {
+      "type": "int",
+      "name": "Balanced particle budget / Presupuesto de partículas equilibrado",
+      "description": "Particle capacity kept by Balanced profile. / Capacidad de partículas conservada por el perfil Equilibrado.",
+      "default": 75,
+      "min": 30,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "intelligent-particle-budget": {
+      "type": "int",
+      "name": "Intelligent low-FPS particle budget / Presupuesto inteligente de partículas",
+      "description": "Particle capacity used while Intelligent mode detects low FPS. / Capacidad usada cuando el modo Inteligente detecta pocos FPS.",
+      "default": 50,
+      "min": 10,
+      "max": 80,
+      "control": {
+        "slider": true,
+        "slider-step": 5,
+        "arrows": true,
+        "arrow-step": 5,
+        "input": true
+      }
+    },
+    "adaptive-check-interval": {
+      "type": "int",
+      "name": "Adaptive check interval / Intervalo de revisión inteligente (ms)",
+      "description": "How often Intelligent mode evaluates performance. / Cada cuánto el modo Inteligente evalúa el rendimiento.",
+      "default": 1500,
+      "min": 500,
+      "max": 5000,
+      "control": {
+        "slider": true,
+        "slider-step": 250,
+        "arrows": true,
+        "arrow-step": 250,
+        "input": true
+      }
+    }
+  }
+}
