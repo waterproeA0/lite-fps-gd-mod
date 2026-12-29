@@ -8,6 +8,7 @@
 #include <Geode/Geode.hpp>
 #include <EGL/egl.h>
 #include <android/log.h>
+#include <dlfcn.h>
 
 #define LOG_TAG "LiteFPS-Bismuth"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -81,13 +82,24 @@ bool hasComputeShaders() {
 
 // Safe function loading (no WGL needed on GLES)
 void* getProcAddress(const char* name) {
-    // On GLES, extensions are loaded via eglGetProcAddress or are core
-    void* ptr = (void*)eglGetProcAddress(name);
-    if (!ptr) {
-        // Try as core function (should already be available)
-        LOGW("Function not found via eglGetProcAddress: %s", name);
+    // On Android GLES, eglGetProcAddress is not directly linkable.
+    // Use dlopen/dlsym to load it from libEGL.so at runtime.
+    // If unavailable, return nullptr (fallback to core functions).
+    static void* (*eglGetProcAddressPtr)(const char*) = nullptr;
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        void* handle = dlopen("libEGL.so", RTLD_LAZY | RTLD_NOLOAD);
+        if (handle) {
+            eglGetProcAddressPtr = (void* (*)(const char*))dlsym(handle, "eglGetProcAddress");
+        }
     }
-    return ptr;
+    if (eglGetProcAddressPtr) {
+        void* ptr = eglGetProcAddressPtr(name);
+        if (ptr) return ptr;
+    }
+    LOGW("Function not found: %s", name);
+    return nullptr;
 }
 
 // Safe buffer management
