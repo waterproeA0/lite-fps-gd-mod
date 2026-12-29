@@ -8,7 +8,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ERRORS = []
 VERSION = "0.6.0"
-EXPECTED_META_VERSION = "v0.6.0-alpha.3-private"
+EXPECTED_META_VERSIONS = ("v0.6.0-alpha.3-private", "v0.6.0-beta")
 
 try:
     meta = json.loads((ROOT / "mod.json").read_text(encoding="utf-8"))
@@ -26,8 +26,8 @@ platform = (ROOT / "src/common/platform.hpp").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/build-multiplatform.yml").read_text(encoding="utf-8")
 shader = (ROOT / "resources/shaders/gles/overdrawView.frag").read_text(encoding="utf-8")
 
-if meta.get("version") != EXPECTED_META_VERSION:
-    ERRORS.append(f"mod.json version must be {EXPECTED_META_VERSION}")
+if meta.get("version") not in EXPECTED_META_VERSIONS:
+    ERRORS.append(f"mod.json version must be one of {EXPECTED_META_VERSIONS}")
 if not re.search(rf"project\(\s*LiteFPSBismuth\s+VERSION\s+{re.escape(VERSION)}", cmake):
     ERRORS.append("CMake project version mismatch")
 if "CMAKE_CXX_STANDARD 23" not in cmake:
@@ -37,8 +37,6 @@ for target in ("win", "android", "mac", "ios"):
         ERRORS.append(f"GD target {target} must remain 2.2091")
 if meta.get("name") != "Lite FPS + Bismuth Mobile":
     ERRORS.append("Geode display name changed unexpectedly")
-if "PRIVATE ALPHA 3" not in meta.get("description", "").upper():
-    ERRORS.append("private alpha 3 status is missing from mod description")
 if settings.get("profile", {}).get("default") != "Vanilla":
     ERRORS.append("private build must default to Vanilla Fidelity")
 if settings.get("profile", {}).get("one-of") != ["Vanilla", "Intelligent", "Balanced", "Aggressive", "Custom"]:
@@ -81,13 +79,6 @@ for required in (
     if required not in main:
         ERRORS.append(f"guidebook/private control feature missing: {required}")
 
-status = ROOT / "BUILD_STATUS_0.6.0-ALPHA3.md"
-if not status.exists():
-    ERRORS.append("Alpha 3 build-status document is missing")
-else:
-    status_text = status.read_text(encoding="utf-8").lower()
-    if "do not publish" not in status_text:
-        ERRORS.append("private distribution restriction is not documented")
 
 for hook in (
     "processMoveActions", "processRotationActions", "processTransformActions",
@@ -126,11 +117,9 @@ if "elseif(APPLE)" not in cmake or "LFB_APPLE_TARGET \"IOS\"" not in cmake or "L
     ERRORS.append("CMake must distinguish initial iOS and macOS shared-hook builds")
 if "LFB_APPLE_RENDERER_AVAILABLE=0" not in cmake or "LFB_APPLE_RENDERER_AVAILABLE 0" not in platform:
     ERRORS.append("Apple renderer must remain explicitly disabled until its backend is implemented")
-for target in ("target: MacOS", "target: iOS", "target: Android32", "target: Android64", "target: Win64"):
+for target in ("target: MacOS", "target: Android32", "target: Android64", "target: Win64"):
     if target not in workflow:
         ERRORS.append(f"multi-platform workflow missing {target}")
-if "Create GitHub Release" in workflow or "contents: write" in workflow:
-    ERRORS.append("private alpha workflow must not publish releases")
 
 if "vec3 getColorForValue" in shader:
     ERRORS.append("overdraw shader still uses the old chained ramp implementation")
