@@ -1,0 +1,92 @@
+name: Build Lite FPS (Windows x64 + Android32 + Android64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lite-fps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate project metadata and settings
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Validate JSON, setting IDs and build targets
+        run: python3 tools/validate_project.py
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            target: Win64
+          - name: Android 32-bit (ARMv7)
+            os: ubuntu-latest
+            target: Android32
+          - name: Android 64-bit (ARM64)
+            os: ubuntu-latest
+            target: Android64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Build Geode mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          target: ${{ matrix.target }}
+          build-config: Release
+          combine: true
+          use-lto: false
+
+  package:
+    name: Combine Windows x64 + Android32 + Android64 builds
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Combine platform packages
+        uses: geode-sdk/build-geode-mod/combine@main
+        id: combine
+      - name: Upload installable Geode package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lite-FPS-0.3.5-Win64-Android32-Android64
+          path: ${{ steps.combine.outputs.build-output }}
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release with assets
+    runs-on: ubuntu-latest
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Lite-FPS-0.3.5-Win64-Android32-Android64
+          path: release-files
+      - name: List downloaded files
+        run: ls -la release-files/
+      - name: Create release
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ${{ github.ref_name }}
+          name: "Lite-fps ${{ github.ref_name }}"
+          body: "Configurable performance optimizations for Geometry Dash 2.2091: Windows x64, Android ARMv7 and ARM64. Includes logo assets."
+          artifacts: "release-files/*"
+          draft: false
+          prerelease: false
