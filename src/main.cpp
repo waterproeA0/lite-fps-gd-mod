@@ -119,7 +119,7 @@ namespace {
 
         // Detect if user manually changed a setting while in a preset mode
         // If so, switch to Custom
-        if (s_lastProfile != \"Custom\" && s_lastProfile == s_cfg.profile) {
+        if (s_lastProfile != "Custom" && s_lastProfile == s_cfg.profile) {
             bool changed = false;
             if (s_cfg.targetFps != s_lastTargetFps) changed = true;
             if (s_cfg.particleQuality != s_lastParticleQuality) changed = true;
@@ -132,8 +132,8 @@ namespace {
             if (s_cfg.ultraLowDetail != s_lastUltraLowDetail) changed = true;
             if (s_cfg.unlockFps != s_lastUnlockFps) changed = true;
             if (changed) {
-                s_cfg.profile = \"Custom\";
-                mod->setSettingValue<std::string>(\"profile\", \"Custom\");
+                s_cfg.profile = "Custom";
+                mod->setSettingValue<std::string>("profile", "Custom");
             }
         }
 
