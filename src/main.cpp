@@ -34,7 +34,8 @@ namespace {
         bool fastLoad = true;
         bool ultraLowDetail = false;
         bool trimTriggerEffects = true;
-        int targetFps = 24;
+        int targetFps = 30;
+        bool unlockFps = false;
         int particleQuality = 85;
         int maxParticlesPerSystem = 512;
         int loadParticleBudget = 15;
@@ -67,6 +68,7 @@ namespace {
     bool s_lastCullSprites = true;
     bool s_lastEnableAdaptive = true;
     bool s_lastUltraLowDetail = false;
+    bool s_lastUnlockFps = false;
 
     constexpr float SETTINGS_REFRESH_INTERVAL = 0.75f;
 
@@ -90,7 +92,14 @@ namespace {
         s_cfg.fastLoad = mod->getSettingValue<bool>("fast-load");
         s_cfg.ultraLowDetail = mod->getSettingValue<bool>("ultra-low-detail");
         s_cfg.trimTriggerEffects = mod->getSettingValue<bool>("trim-trigger-effects");
-        s_cfg.targetFps = static_cast<int>(mod->getSettingValue<int64_t>("target-fps"));
+        const std::string targetFpsStr = mod->getSettingValue<std::string>("target-fps");
+        if (targetFpsStr == "Unlock") {
+            s_cfg.unlockFps = true;
+            s_cfg.targetFps = 0;
+        } else {
+            s_cfg.unlockFps = false;
+            s_cfg.targetFps = std::stoi(targetFpsStr);
+        }
         s_cfg.particleQuality = static_cast<int>(mod->getSettingValue<int64_t>("particle-quality"));
         s_cfg.maxParticlesPerSystem = static_cast<int>(mod->getSettingValue<int64_t>("max-particles"));
         s_cfg.loadParticleBudget = static_cast<int>(mod->getSettingValue<int64_t>("load-particle-budget"));
@@ -108,9 +117,29 @@ namespace {
         if (s_cfg.profile != "Intelligent" && s_cfg.profile != "Balanced" && s_cfg.profile != "Aggressive" && s_cfg.profile != "Custom")
             s_cfg.profile = "Intelligent";
 
-        // Detect if user manually changed a setting while in a preset mode\n        // If so, switch to Custom\n        if (s_lastProfile != \"Custom\" && s_lastProfile == s_cfg.profile) {\n            bool changed = false;\n            if (s_cfg.targetFps != s_lastTargetFps) changed = true;\n            if (s_cfg.particleQuality != s_lastParticleQuality) changed = true;\n            if (s_cfg.maxParticlesPerSystem != s_lastMaxParticles) changed = true;\n            if (s_cfg.reduceParticles != s_lastReduceParticles) changed = true;\n            if (s_cfg.noTrails != s_lastNoTrails) changed = true;\n            if (s_cfg.cullParticles != s_lastCullParticles) changed = true;\n            if (s_cfg.cullSprites != s_lastCullSprites) changed = true;\n            if (s_cfg.enableAdaptive != s_lastEnableAdaptive) changed = true;\n            if (s_cfg.ultraLowDetail != s_lastUltraLowDetail) changed = true;\n            if (changed) {\n                s_cfg.profile = \"Custom\";\n                mod->setSettingValue<std::string>(\"profile\", \"Custom\");\n            }\n        }\n\n        // Apply preset values when not in Custom mode
+        // Detect if user manually changed a setting while in a preset mode
+        // If so, switch to Custom
+        if (s_lastProfile != \"Custom\" && s_lastProfile == s_cfg.profile) {
+            bool changed = false;
+            if (s_cfg.targetFps != s_lastTargetFps) changed = true;
+            if (s_cfg.particleQuality != s_lastParticleQuality) changed = true;
+            if (s_cfg.maxParticlesPerSystem != s_lastMaxParticles) changed = true;
+            if (s_cfg.reduceParticles != s_lastReduceParticles) changed = true;
+            if (s_cfg.noTrails != s_lastNoTrails) changed = true;
+            if (s_cfg.cullParticles != s_lastCullParticles) changed = true;
+            if (s_cfg.cullSprites != s_lastCullSprites) changed = true;
+            if (s_cfg.enableAdaptive != s_lastEnableAdaptive) changed = true;
+            if (s_cfg.ultraLowDetail != s_lastUltraLowDetail) changed = true;
+            if (s_cfg.unlockFps != s_lastUnlockFps) changed = true;
+            if (changed) {
+                s_cfg.profile = \"Custom\";
+                mod->setSettingValue<std::string>(\"profile\", \"Custom\");
+            }
+        }
+
+        // Apply preset values when not in Custom mode
         if (s_cfg.profile == "Intelligent") {
-            s_cfg.targetFps = 24;
+            s_cfg.targetFps = 30;
             s_cfg.particleQuality = 85;
             s_cfg.maxParticlesPerSystem = 512;
             s_cfg.reduceParticles = true;
@@ -119,7 +148,7 @@ namespace {
             s_cfg.cullSprites = true;
             s_cfg.enableAdaptive = true;
         } else if (s_cfg.profile == "Balanced") {
-            s_cfg.targetFps = 30;
+            s_cfg.targetFps = 60;
             s_cfg.particleQuality = 100;
             s_cfg.maxParticlesPerSystem = 1024;
             s_cfg.reduceParticles = true;
@@ -128,7 +157,7 @@ namespace {
             s_cfg.cullSprites = true;
             s_cfg.enableAdaptive = false;
         } else if (s_cfg.profile == "Aggressive") {
-            s_cfg.targetFps = 20;
+            s_cfg.targetFps = 30;
             s_cfg.particleQuality = 40;
             s_cfg.maxParticlesPerSystem = 128;
             s_cfg.reduceParticles = true;
@@ -139,7 +168,9 @@ namespace {
             s_cfg.ultraLowDetail = true;
         }
         // Custom mode: use user-set values (no override)
-        s_cfg.targetFps = std::clamp(s_cfg.targetFps, 20, 60);
+        if (!s_cfg.unlockFps) {
+            s_cfg.targetFps = std::clamp(s_cfg.targetFps, 20, 360);
+        }
         s_cfg.particleQuality = std::clamp(s_cfg.particleQuality, 30, 100);
         s_cfg.maxParticlesPerSystem = std::clamp(s_cfg.maxParticlesPerSystem, 32, 4096);
         s_cfg.loadParticleBudget = std::clamp(s_cfg.loadParticleBudget, 5, 60);
@@ -165,6 +196,7 @@ namespace {
         s_lastCullSprites = s_cfg.cullSprites;
         s_lastEnableAdaptive = s_cfg.enableAdaptive;
         s_lastUltraLowDetail = s_cfg.ultraLowDetail;
+        s_lastUnlockFps = s_cfg.unlockFps;
     }
 
     bool isOutsideViewport(CCNode* node, float margin) {
@@ -245,7 +277,7 @@ namespace {
     }
 
     void updateAdaptiveTier(float frameTime) {
-        if (!isIntelligent()) { s_adaptiveTier = 0; return; }
+        if (!isIntelligent() || s_cfg.unlockFps) { s_adaptiveTier = 0; return; }
         const float target = 1.f / static_cast<float>(s_cfg.targetFps);
         const float sensitivity = static_cast<float>(s_cfg.adaptiveThreshold) / 106.f;
         const float ratio = frameTime / target;

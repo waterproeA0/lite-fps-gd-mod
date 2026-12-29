@@ -127,18 +127,22 @@
       "name": "INTELLIGENT MODE"
     },
     "target-fps": {
-      "type": "int",
+      "type": "string",
       "name": "Target FPS / FPS Meta",
-      "description": "Default 24 FPS target. This is a control target, not an FPS guarantee. / Objetivo predeterminado de 24 FPS; no es una garantía.",
-      "default": 24,
-      "min": 20,
-      "max": 60,
+      "description": "Select target FPS or unlock FPS limit. / Selecciona los FPS objetivo o desbloquea el límite de FPS.",
+      "default": "30",
+      "one-of": [
+        "30",
+        "60",
+        "120",
+        "240",
+        "360",
+        "Unlock"
+      ],
       "control": {
-        "slider": true,
-        "slider-step": 2,
         "arrows": true,
-        "arrow-step": 2,
-        "input": true
+        "arrow-step": 1,
+        "input": false
       }
     },
     "adaptive-sensitivity": {
