@@ -20,11 +20,11 @@ cpp = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
 cmake = (ROOT / 'CMakeLists.txt').read_text(encoding='utf-8')
 
 # Version check
-if meta.get('version') != 'v0.4.0':
-    errors.append('mod.json version is not v0.4.0')
+if meta.get('version') != 'v0.4.3':
+    errors.append('mod.json version is not v0.4.3')
 
 # CMake version check
-if not re.search(r'project\(\s*LiteFPSBismuth\s+VERSION\s+0\.4\.0', cmake):
+if not re.search(r'project\(\s*LiteFPSBismuth\s+VERSION\s+0\.4\.3', cmake):
     errors.append('CMake project version mismatch')
 if 'CMAKE_CXX_STANDARD 23' not in cmake:
     errors.append('C++23 not configured')
