@@ -1,0 +1,18 @@
+{
+  "geode": "6.0.0",
+  "gd": { "win": "2.2091", "android": "2.2091" },
+  "id": "tunombre.lite-fps",
+  "name": "Lite FPS",
+  "version": "v0.1.0",
+  "developer": "TuNombre",
+  "description": "Opciones de optimización sin ventajas de juego.",
+  "settings": {
+    "cull": { "type": "bool", "name": "Ocultar partículas fuera de pantalla", "default": true },
+    "no-particles": { "type": "bool", "name": "Quitar todas las partículas", "default": false },
+    "no-trails": { "type": "bool", "name": "Quitar estelas (no la de la wave)", "default": false },
+    "no-shake": { "type": "bool", "name": "Sin temblor de pantalla", "default": false },
+    "no-death": { "type": "bool", "name": "Sin efecto de muerte", "default": false },
+    "auto": { "type": "bool", "name": "Modo automático si bajan los FPS", "default": true },
+    "target-fps": { "type": "int", "name": "FPS objetivo", "default": 60, "min": 30, "max": 360 }
+  }
+}
