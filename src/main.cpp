@@ -17,6 +17,7 @@
 using namespace geode::prelude;
 
 namespace {
+    constexpr float FRAME_SAMPLE_MAX = 0.5f;
     // Draw hooks are hot paths. Settings are copied once and refreshed at a
     // low frequency; no Mod::get()/JSON work is done per sprite or particle.
     struct RuntimeSettings {
@@ -47,13 +48,26 @@ namespace {
         int intelligentTier1Budget = 75;
         int intelligentTier2Budget = 50;
         int intelligentTier3Budget = 28;
+        bool enableAdaptive = true;
     };
 
     RuntimeSettings s_cfg;
     bool s_fastLoading = false;
     int s_adaptiveTier = 0; // 0=full, 1=light, 2=strong, 3=maximum
-    uint64_t s_renderFrame = 0;\n\n    // Tracking for Custom mode detection\n    std::string s_lastProfile = \"Intelligent\";\n    int s_lastTargetFps = 24;\n    int s_lastParticleQuality = 85;\n    int s_lastMaxParticles = 512;\n    bool s_lastReduceParticles = true;\n    bool s_lastNoTrails = false;\n    bool s_lastCullParticles = true;\n    bool s_lastCullSprites = true;\n    bool s_lastEnableAdaptive = true;\n    bool s_lastUltraLowDetail = false;
-    constexpr float FRAME_SAMPLE_MAX = 0.5f;
+    uint64_t s_renderFrame = 0;
+
+    // Tracking for Custom mode detection
+    std::string s_lastProfile = "Intelligent";
+    int s_lastTargetFps = 24;
+    int s_lastParticleQuality = 85;
+    int s_lastMaxParticles = 512;
+    bool s_lastReduceParticles = true;
+    bool s_lastNoTrails = false;
+    bool s_lastCullParticles = true;
+    bool s_lastCullSprites = true;
+    bool s_lastEnableAdaptive = true;
+    bool s_lastUltraLowDetail = false;
+
     constexpr float SETTINGS_REFRESH_INTERVAL = 0.75f;
 
     bool isIntelligent() { return s_cfg.profile == "Intelligent"; }
