@@ -1,3 +1,5 @@
+# v0.6.0-beta release notes
+# v0.6.0-beta release notes
 # Lite FPS + Bismuth Mobile 0.6.0 Beta (Private)
 
 ## 0.6.0 Beta
