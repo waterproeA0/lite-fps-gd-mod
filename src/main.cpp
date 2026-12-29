@@ -4,6 +4,7 @@
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCSprite.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
@@ -70,14 +71,30 @@ namespace {
     float s_recoveryTime = 0.f;
     uint64_t s_renderFrame = 0;
     std::string s_lastReportedProfile;
+    std::string s_lastAppliedProfile;
     bool s_frameLabWarningAcknowledged = false;
 
-    enum class TriggerMetricID : std::size_t { Move, MoveStep, Rotate, TransformScale, Area, Count };
+    enum class TriggerMetricID : std::size_t {
+        Move, Rotate, TransformScale, Area,
+        Follow, AdvancedFollow, DynamicActions, AreaEffects,
+        ColorUpdate, EffectManagerUpdate, SpawnTriggers,
+        Count
+    };
     struct TriggerMetric {
-        uint64_t calls = 0;
+        uint64_t calls = 0;       // all observed calls in the sample window
+        uint64_t samples = 0;     // calls actually timed after per-category sampling
         uint64_t totalNanoseconds = 0;
         uint64_t maxNanoseconds = 0;
     };
+    // Call-based sampling works in both PlayLayer and LevelEditorLayer. Normal
+    // passes time one in four calls; high-frequency per-object color updates
+    // time one in thirty-two calls to limit instrumentation cost.
+    constexpr uint64_t TRIGGER_PROFILE_CALL_MASK = 0x3u;
+    constexpr uint64_t TRIGGER_PROFILE_COLOR_CALL_MASK = 0x1Fu;
+
+    void saturatingIncrement(uint64_t& value) {
+        if (value != std::numeric_limits<uint64_t>::max()) ++value;
+    }
     std::array<TriggerMetric, static_cast<std::size_t>(TriggerMetricID::Count)> s_triggerMetrics{};
 
     void resetTriggerMetrics() {
@@ -85,23 +102,34 @@ namespace {
     }
 
     template <typename Fn>
-    void profileTrigger(TriggerMetricID id, Fn&& originalCall) {
-        // Diagnostics are opt-in. When disabled, the hook is a single branch
-        // and calls the original Geometry Dash implementation unchanged.
-        if (!s_cfg.triggerDiagnostics || !PlayLayer::get()) {
+    inline void profileTrigger(TriggerMetricID id, Fn&& originalCall, bool sparseCalls = false) {
+        // Hot-path optimization: do not query PlayLayer or touch the clock when
+        // diagnostics are disabled. The original engine function is called
+        // directly, with no trigger-state changes or altered timing.
+        if (!s_cfg.triggerDiagnostics) {
             originalCall();
             return;
         }
+
+        auto& metric = s_triggerMetrics[static_cast<std::size_t>(id)];
+        saturatingIncrement(metric.calls);
+
+        // Use per-category call sampling rather than a PlayLayer frame counter:
+        // editor previews and gameplay therefore share the same predictable
+        // profiler overhead. Per-object color updates get a sparser 1-in-32 rate.
+        const auto sampleMask = sparseCalls ? TRIGGER_PROFILE_COLOR_CALL_MASK : TRIGGER_PROFILE_CALL_MASK;
+        if ((metric.calls & sampleMask) != 1u) {
+            originalCall();
+            return;
+        }
+
         const auto start = std::chrono::steady_clock::now();
         originalCall();
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - start
         ).count();
-        auto& metric = s_triggerMetrics[static_cast<std::size_t>(id)];
         const auto safeElapsed = static_cast<uint64_t>(std::max<std::int64_t>(0, static_cast<std::int64_t>(elapsed)));
-        // Saturating counters keep long sessions from wrapping and producing
-        // misleading negative-looking diagnostics after integer overflow.
-        if (metric.calls != std::numeric_limits<uint64_t>::max()) ++metric.calls;
+        saturatingIncrement(metric.samples);
         const auto remaining = std::numeric_limits<uint64_t>::max() - metric.totalNanoseconds;
         metric.totalNanoseconds += std::min(safeElapsed, remaining);
         metric.maxNanoseconds = std::max(metric.maxNanoseconds, safeElapsed);
@@ -109,22 +137,28 @@ namespace {
 
     void reportTriggerMetrics() {
         static constexpr const char* names[] = {
-            "Move pass", "Move step (nested inside Move)", "Rotate pass",
-            "Transform/Scale pass", "Area actions pass"
+            "Move pass", "Rotate pass", "Transform/Scale pass", "Area actions pass",
+            "Follow pass", "Advanced Follow pass", "Dynamic object actions",
+            "Area-effects subpass (overlaps Area)", "Base-layer color update (1-in-32 call sample)",
+            "Effect-manager update (may overlap color/opacity/pulse work)", "Spawn-trigger update"
         };
         bool reportedAny = false;
         for (std::size_t i = 0; i < s_triggerMetrics.size(); ++i) {
             const auto& metric = s_triggerMetrics[i];
             if (metric.calls == 0) continue;
-            const double averageUs = static_cast<double>(metric.totalNanoseconds) /
-                static_cast<double>(metric.calls) / 1000.0;
+            const double averageUs = metric.samples > 0
+                ? static_cast<double>(metric.totalNanoseconds) / static_cast<double>(metric.samples) / 1000.0
+                : 0.0;
             const double maximumUs = static_cast<double>(metric.maxNanoseconds) / 1000.0;
-            log::info("Trigger profiler [{}]: avg {:.2f} us | max {:.2f} us | calls {}",
-                names[i], averageUs, maximumUs, metric.calls);
+            const double sampleRate = metric.calls > 0
+                ? 100.0 * static_cast<double>(metric.samples) / static_cast<double>(metric.calls)
+                : 0.0;
+            log::info("Trigger profiler [{}]: sampled avg {:.2f} us | sampled max {:.2f} us | calls {} | timed {} ({:.1f}%)",
+                names[i], averageUs, maximumUs, metric.calls, metric.samples, sampleRate);
             reportedAny = true;
         }
-        if (!reportedAny) log::info("Trigger profiler: no Move/Rotate/Transform/Area calls in this sample window.");
-        log::info("Trigger profiler is observational only; Pulse processing is managed separately and is not included in this build.");
+        if (!reportedAny) log::info("Trigger profiler: no trigger/effect processing calls in this sample window.");
+        log::info("Trigger profiler: normal passes time 1-in-4 calls; per-object color updates time 1-in-32 calls. This sampling works in gameplay and editor. Area-effects timing overlaps the Area pass; the manager row can overlap color/opacity/pulse work. Do not sum overlapping rows.");
         resetTriggerMetrics();
     }
 
@@ -137,6 +171,88 @@ namespace {
         return std::clamp(parsed, 24, 120);
     }
 
+    // Presets must update both the live runtime snapshot and Geode's stored
+    // settings. Previously only s_cfg was overridden, so the configuration
+    // page kept showing stale values and switching to Custom was confusing.
+    void applyProfilePresetToSettings(const std::string& profile) {
+        auto mod = Mod::get();
+        auto setBool = [&](const char* key, bool value) {
+            mod->setSettingValue<bool>(key, value);
+        };
+        auto setInt = [&](const char* key, int64_t value) {
+            mod->setSettingValue<int64_t>(key, value);
+        };
+
+        if (profile == "Custom") return; // Keep user-owned values intact.
+
+        // Shared safe baseline for every non-Custom preset.
+        setBool("cull-particles", false);
+        setBool("cull-sprites", false);
+        setBool("cull-editor", false);
+        setBool("no-particles", false);
+        setBool("no-shake", false);
+        setBool("no-death", false);
+        setBool("fast-load", false);
+        setInt("particle-quality", 100);
+        setInt("max-particles", 4096);
+
+        if (profile == "Vanilla") {
+            setBool("smoothframe-enabled", false);
+            setBool("ultra-low-detail", false);
+            setBool("reduce-particles", false);
+            setBool("no-trails", false);
+            setBool("trim-trigger-effects", false);
+        } else if (profile == "Intelligent") {
+            setBool("smoothframe-enabled", true);
+            setBool("ultra-low-detail", false);
+            setBool("reduce-particles", false);
+            setBool("no-trails", false);
+            setBool("trim-trigger-effects", true);
+        } else if (profile == "Balanced") {
+            setBool("smoothframe-enabled", false);
+            setBool("ultra-low-detail", false);
+            setBool("reduce-particles", true);
+            setBool("no-trails", false);
+            setBool("trim-trigger-effects", false);
+        } else if (profile == "Aggressive") {
+            setBool("smoothframe-enabled", false);
+            setBool("ultra-low-detail", false);
+            setBool("reduce-particles", true);
+            setBool("no-trails", true);
+            setBool("trim-trigger-effects", true);
+            setInt("max-particles", 128);
+        }
+    }
+
+    bool profilePresetWasModified(const std::string& profile, Mod* mod) {
+        auto flag = [&](const char* key) { return mod->getSettingValue<bool>(key); };
+        auto number = [&](const char* key) { return mod->getSettingValue<int64_t>(key); };
+        const bool commonVisualsOff = !flag("cull-particles") && !flag("cull-sprites") &&
+            !flag("cull-editor") && !flag("no-particles") && !flag("no-shake") &&
+            !flag("no-death") && !flag("fast-load") && number("particle-quality") == 100;
+        if (profile == "Vanilla") {
+            return !commonVisualsOff || flag("smoothframe-enabled") || flag("ultra-low-detail") ||
+                flag("reduce-particles") || flag("no-trails") || flag("trim-trigger-effects") ||
+                number("max-particles") != 4096;
+        }
+        if (profile == "Intelligent") {
+            return !commonVisualsOff || !flag("smoothframe-enabled") || flag("ultra-low-detail") ||
+                flag("reduce-particles") || flag("no-trails") || !flag("trim-trigger-effects") ||
+                number("max-particles") != 4096;
+        }
+        if (profile == "Balanced") {
+            return !commonVisualsOff || flag("smoothframe-enabled") || flag("ultra-low-detail") ||
+                !flag("reduce-particles") || flag("no-trails") || flag("trim-trigger-effects") ||
+                number("max-particles") != 4096;
+        }
+        if (profile == "Aggressive") {
+            return !commonVisualsOff || flag("smoothframe-enabled") || flag("ultra-low-detail") ||
+                !flag("reduce-particles") || !flag("no-trails") || !flag("trim-trigger-effects") ||
+                number("max-particles") != 128;
+        }
+        return false;
+    }
+
     bool isIntelligent() { return s_cfg.profile == "Intelligent"; }
     bool isAggressive() { return s_cfg.profile == "Aggressive"; }
     bool isBalanced() { return s_cfg.profile == "Balanced"; }
@@ -145,6 +261,19 @@ namespace {
     void refreshSettings() {
         auto mod = Mod::get();
         s_cfg.profile = mod->getSettingValue<std::string>("profile");
+        if (s_cfg.profile != s_lastAppliedProfile) {
+            applyProfilePresetToSettings(s_cfg.profile);
+            s_lastAppliedProfile = s_cfg.profile;
+        } else if (s_cfg.profile != "Custom" && profilePresetWasModified(s_cfg.profile, mod)) {
+            // Settings changed directly from Geode's settings page: preserve
+            // that manual change by leaving the preset and entering Custom.
+            s_cfg.profile = "Custom";
+            s_lastAppliedProfile = "Custom";
+            mod->setSettingValue<std::string>("profile", "Custom");
+            log::info("Lite FPS: manual settings override detected; switched profile to Custom.");
+        }
+        // Presets are committed once per profile transition. The normal
+        // refresh path below now reads the real stored values back from Geode.
         s_cfg.languageSpanish = mod->getSettingValue<std::string>("ui-language") == "Spanish";
         s_cfg.frameInterpolationLab = mod->getSettingValue<bool>("frame-interpolation-lab");
         if (!s_cfg.frameInterpolationLab) s_frameLabWarningAcknowledged = false;
@@ -180,11 +309,31 @@ namespace {
         s_cfg.intelligentTier2Budget = static_cast<int>(mod->getSettingValue<int64_t>("budget-intelligent-2"));
         s_cfg.intelligentTier3Budget = static_cast<int>(mod->getSettingValue<int64_t>("budget-intelligent-3"));
 
-        if (s_cfg.profile != "Intelligent" && s_cfg.profile != "Balanced" && s_cfg.profile != "Aggressive" && s_cfg.profile != "Custom")
+        if (s_cfg.profile != "Vanilla" && s_cfg.profile != "Intelligent" && s_cfg.profile != "Balanced" && s_cfg.profile != "Aggressive" && s_cfg.profile != "Custom")
             s_cfg.profile = "Intelligent";
 
+        // Vanilla Fidelity is the private-test baseline: keep the original
+        // game's visual workload and adaptive behavior. Diagnostics may still
+        // be enabled because they observe timing without changing gameplay.
+        if (s_cfg.profile == "Vanilla") {
+            s_cfg.enableAdaptive = false;
+            s_cfg.smoothFrameEnabled = false;
+            s_cfg.ultraLowDetail = false;
+            s_cfg.cullParticles = false;
+            s_cfg.cullSprites = false;
+            s_cfg.cullEditor = false;
+            s_cfg.noParticles = false;
+            s_cfg.reduceParticles = false;
+            s_cfg.noTrails = false;
+            s_cfg.noShake = false;
+            s_cfg.noDeath = false;
+            s_cfg.fastLoad = false;
+            s_cfg.trimTriggerEffects = false;
+            s_cfg.particleQuality = 100;
+            s_cfg.maxParticlesPerSystem = 4096;
+        }
         // Apply preset values when not in Custom mode
-        if (s_cfg.profile == "Intelligent") {
+        else if (s_cfg.profile == "Intelligent") {
             // Low-overhead baseline: do not cull or permanently shrink effects
             // until frame-time pressure actually asks the adaptive system to.
             s_cfg.particleQuality = 100;
@@ -239,12 +388,14 @@ namespace {
         // periodic settings refresh. This also makes preset activation visible.
         if (s_lastReportedProfile != s_cfg.profile) {
             if (s_cfg.languageSpanish) {
-                if (s_cfg.profile == "Intelligent") log::info("Lite FPS: perfil Inteligente activo; ajustes adaptativos por tiempo de frame.");
+                if (s_cfg.profile == "Vanilla") log::info("Lite FPS: Vanilla Fidelity activo; no se aplican recortes ni reducciones visuales.");
+                else if (s_cfg.profile == "Intelligent") log::info("Lite FPS: perfil Inteligente activo; ajustes adaptativos por tiempo de frame.");
                 else if (s_cfg.profile == "Balanced") log::info("Lite FPS: perfil Equilibrado activo; reducción moderada de partículas nuevas.");
                 else if (s_cfg.profile == "Aggressive") log::info("Lite FPS: perfil Agresivo activo; reducción visual fuerte.");
                 else log::info("Lite FPS: perfil Personalizado activo; se usan tus opciones individuales.");
             } else {
-                if (s_cfg.profile == "Intelligent") log::info("Lite FPS: Intelligent profile active; adaptive frame-time quality.");
+                if (s_cfg.profile == "Vanilla") log::info("Lite FPS: Vanilla Fidelity active; visual culling and reductions are disabled.");
+                else if (s_cfg.profile == "Intelligent") log::info("Lite FPS: Intelligent profile active; adaptive frame-time quality.");
                 else if (s_cfg.profile == "Balanced") log::info("Lite FPS: Balanced profile active; mild reduction for new particle systems.");
                 else if (s_cfg.profile == "Aggressive") log::info("Lite FPS: Aggressive profile active; strong visual reduction.");
                 else log::info("Lite FPS: Custom profile active; using individual settings.");
@@ -368,8 +519,8 @@ void showFrameLabWarning() {
     const bool spanish = s_cfg.languageSpanish;
     const char* title = spanish ? "Frame Lab experimental" : "Experimental Frame Lab";
     const char* body = spanish
-        ? "FASE TEMPRANA DE DESARROLLO\n\nEsta opcion solo recopila datos ligeros sobre la cadencia y la variacion de los frames para investigar una futura interpolacion. TODAVIA NO genera ni inserta frames intermedios y no promete mas fluidez ni FPS.\n\nNo modifica fisica, controles, triggers ni audio. Puede desactivarse en cualquier momento. Un generador real necesitara capturar el frame final, estimar movimiento y controlar la presentacion grafica; todavia no esta implementado."
-        : "EARLY DEVELOPMENT STAGE\n\nThis option only collects lightweight frame-cadence and jitter data for future interpolation research. It does NOT generate or insert intermediate frames and does not promise smoother visuals or higher FPS.\n\nIt does not change physics, input, triggers, or audio. You can disable it at any time. A real generator will need final-frame capture, motion estimation, and graphics-presentation control; those parts are not implemented yet.";
+        ? "LABORATORIO DE MEDICION EXPERIMENTAL\n\nFrame Lab analiza intervalos de actualizacion, percentiles p50/p95/p99, jitter, porcentaje dentro del presupuesto objetivo y picos de retraso. La estimacion 1% low se deriva del p99; no es una lectura directa del contador FPS de la pantalla.\n\nNO genera frames intermedios. No mide directamente la presentacion fisica del panel ni el tiempo GPU. Tampoco modifica fisica, controles, triggers o audio. La captura GLES, estimacion de movimiento y composicion de frames siguen pendientes."
+        : "EXPERIMENTAL MEASUREMENT MODE\n\nFrame Lab analyzes update intervals, p50/p95/p99 percentiles, jitter, time within the configured frame budget, and long-delay spikes. Its 1% low estimate is derived from p99; it is not a direct reading of the display FPS counter.\n\nIt does NOT generate or insert intermediate frames. It does not directly measure physical panel presentation or GPU time, and it does not change physics, input, triggers, or audio. GLES capture, motion estimation, and frame compositing are still unimplemented.";
     auto alert = FLAlertLayer::create(title, body, spanish ? "Entendido" : "I Understand");
     if (alert) alert->show();
     s_frameLabWarningAcknowledged = true;
@@ -468,14 +619,6 @@ class $modify(GJBaseGameLayer) {
         profileTrigger(TriggerMetricID::Move, [&] { GJBaseGameLayer::processMoveActions(); });
     }
 
-    void processMoveActionsStep(float dt, bool visibleFrame) {
-        // Nested measurement: this is a subset of the Move pass, not extra cost
-        // to add to the Move total. It helps locate work inside Move processing.
-        profileTrigger(TriggerMetricID::MoveStep, [&] {
-            GJBaseGameLayer::processMoveActionsStep(dt, visibleFrame);
-        });
-    }
-
     void processRotationActions() {
         profileTrigger(TriggerMetricID::Rotate, [&] { GJBaseGameLayer::processRotationActions(); });
     }
@@ -492,11 +635,56 @@ class $modify(GJBaseGameLayer) {
         });
     }
 
+    void processAreaEffects(std::vector<EnterEffectInstance>* effects, GJAreaActionType type, float dt, bool visibleFrame) {
+        profileTrigger(TriggerMetricID::AreaEffects, [&] {
+            GJBaseGameLayer::processAreaEffects(effects, type, dt, visibleFrame);
+        });
+    }
+
+    void processFollowActions() {
+        profileTrigger(TriggerMetricID::Follow, [&] { GJBaseGameLayer::processFollowActions(); });
+    }
+
+    void processAdvancedFollowActions(float dt) {
+        profileTrigger(TriggerMetricID::AdvancedFollow, [&] {
+            GJBaseGameLayer::processAdvancedFollowActions(dt);
+        });
+    }
+
+    void processDynamicObjectActions(int type, float dt) {
+        profileTrigger(TriggerMetricID::DynamicActions, [&] {
+            GJBaseGameLayer::processDynamicObjectActions(type, dt);
+        });
+    }
+
+    void updateColor(cocos2d::ccColor3B& color, float fadeTime, int colorID, bool blending,
+                     float opacity, cocos2d::ccHSVValue& copyHSV, int colorIDToCopy,
+                     bool copyOpacity, EffectGameObject* callerObject, int unk1, int unk2) {
+        profileTrigger(TriggerMetricID::ColorUpdate, [&] {
+            GJBaseGameLayer::updateColor(color, fadeTime, colorID, blending, opacity,
+                                         copyHSV, colorIDToCopy, copyOpacity, callerObject, unk1, unk2);
+        }, true);
+    }
+
     void shakeCamera(float duration, float strength, float interval) {
         // Keep trigger execution intact; this hook trims only the camera-shake
         // visual side-effect when the user explicitly enables a reduction mode.
         if (s_cfg.noShake || shouldTrimTriggerVisuals()) return;
         GJBaseGameLayer::shakeCamera(duration, strength, interval);
+    }
+};
+
+class $modify(GJEffectManager) {
+    void updateEffects(float dt) {
+        profileTrigger(TriggerMetricID::EffectManagerUpdate, [&] {
+            GJEffectManager::updateEffects(dt);
+        });
+    }
+
+    void updateSpawnTriggers(float dt) {
+        profileTrigger(TriggerMetricID::SpawnTriggers, [&] {
+            GJEffectManager::updateSpawnTriggers(dt);
+        });
     }
 };
 
@@ -507,8 +695,290 @@ class $modify(PlayerObject) {
     }
 };
 
-// A compact, category-based control panel inspired by clean tracker menus.
-// All controls here write to the same persistent Geode settings as the main config.
+// Private-test guidebook: a paginated, parchment-style manual with direct
+// controls. Every control writes to Geode's persistent setting store.
+class LiteFPSGuidebookPopup : public geode::Popup {
+    int m_page = 0;
+    CCLabelBMFont* m_pageTitle = nullptr;
+    CCLabelBMFont* m_body = nullptr;
+    CCLabelBMFont* m_pageCount = nullptr;
+    CCLabelBMFont* m_statusLabel = nullptr;
+    CCMenu* m_controlMenu = nullptr;
+    CCMenu* m_navigationMenu = nullptr;
+
+    void addBookButton(std::string const& text, int tag, float x, float y, float scale = 0.34f) {
+        auto item = CCMenuItemFont::create(text.c_str(), this, menu_selector(LiteFPSGuidebookPopup::onControl));
+        if (!item) return;
+        item->setTag(tag);
+        item->setScale(scale);
+        item->setPosition(CCPointMake(x, y));
+        m_controlMenu->addChild(item);
+    }
+
+    void rebuildControls() {
+        if (!m_controlMenu) return;
+        m_controlMenu->removeAllChildrenWithCleanup(true);
+        auto mod = Mod::get();
+        if (m_page == 0) {
+            addBookButton("TOGGLE SMOOTHFRAME", 1, 0.f, 62.f, 0.37f);
+            addBookButton("OPEN PERFORMANCE SETTINGS", 2, 0.f, 38.f, 0.32f);
+        } else if (m_page == 1) {
+            addBookButton("TARGET FPS", 3, 0.f, 62.f, 0.36f);
+            addBookButton("- FPS", 4, -72.f, 38.f, 0.34f);
+            addBookButton("+ FPS", 5, 72.f, 38.f, 0.34f);
+            addBookButton("SENSITIVITY", 6, 0.f, 14.f, 0.34f);
+            addBookButton("-", 7, -72.f, -10.f, 0.38f);
+            addBookButton("+", 8, 72.f, -10.f, 0.38f);
+        } else if (m_page == 2) {
+            addBookButton("TOGGLE TRIGGER PROFILER", 9, 0.f, 54.f, 0.36f);
+            addBookButton("HOW TO READ TRIGGER LOG", 10, 0.f, 28.f, 0.31f);
+        } else if (m_page == 3) {
+            addBookButton("TOGGLE ULTRA LOW DETAIL", 11, 0.f, 65.f, 0.34f);
+            addBookButton("TOGGLE CULL PARTICLES", 12, 0.f, 40.f, 0.34f);
+            addBookButton("TOGGLE CULL SPRITES", 13, 0.f, 15.f, 0.34f);
+            addBookButton("TOGGLE NO PARTICLES", 14, 0.f, -10.f, 0.34f);
+        } else if (m_page == 4) {
+            addBookButton("TOGGLE SMOOTHFRAME LOGS", 15, 0.f, 56.f, 0.34f);
+            addBookButton("TOGGLE FRAME LAB", 16, 0.f, 30.f, 0.34f);
+        } else if (m_page == 5) {
+            addBookButton("TOGGLE FAST LOAD", 17, 0.f, 62.f, 0.35f);
+            addBookButton("TOGGLE NO TRAILS", 18, 0.f, 38.f, 0.35f);
+            addBookButton("MAX PARTICLES", 19, 0.f, 14.f, 0.34f);
+            addBookButton("-", 20, -72.f, -10.f, 0.38f);
+            addBookButton("+", 21, 72.f, -10.f, 0.38f);
+        } else {
+            addBookButton("CURRENT PROFILE", 22, 0.f, 54.f, 0.36f);
+            addBookButton("NEXT PROFILE", 23, 0.f, 29.f, 0.34f);
+            addBookButton("RESTORE VANILLA FIDELITY", 24, 0.f, 3.f, 0.31f);
+            addBookButton("OPEN GEODE SETTINGS", 25, 0.f, -23.f, 0.31f);
+        }
+    }
+
+    void updateStatusLine() {
+        if (!m_statusLabel) return;
+        auto mod = Mod::get();
+        std::string status;
+        switch (m_page) {
+            case 0: status = fmt::format("SmoothFrame: {}", s_cfg.smoothFrameEnabled ? "ON" : "OFF"); break;
+            case 1: status = fmt::format("Target: {} FPS  |  Sensitivity: {}", mod->getSettingValue<std::string>("target-fps"), mod->getSettingValue<int64_t>("adaptive-sensitivity")); break;
+            case 2: status = fmt::format("Trigger profiler: {}", s_cfg.triggerDiagnostics ? "ON" : "OFF"); break;
+            case 3: status = fmt::format("ULDM {}  |  Particles {}  |  Sprites {}", s_cfg.ultraLowDetail ? "ON" : "OFF", s_cfg.cullParticles ? "ON" : "OFF", s_cfg.cullSprites ? "ON" : "OFF"); break;
+            case 4: status = fmt::format("Smooth logs {}  |  FPS Generator Lab {}", s_cfg.smoothFrameDiagnostics ? "ON" : "OFF", s_cfg.frameInterpolationLab ? "ON" : "OFF"); break;
+            case 5: status = fmt::format("Fast Load {}  |  No Trails {}  |  Max: {}", s_cfg.fastLoad ? "ON" : "OFF", s_cfg.noTrails ? "ON" : "OFF", s_cfg.maxParticlesPerSystem); break;
+            default: status = fmt::format("Profile: {}", mod->getSettingValue<std::string>("profile")); break;
+        }
+        m_statusLabel->setString(status.c_str());
+    }
+
+    void updatePage() {
+        refreshSettings();
+        static const char* titlesEN[] = {
+            "SMOOTHFRAME ADAPTIVE", "ADAPTIVE TARGET", "TRIGGER PERFORMANCE",
+            "VISUALS & CULLING", "FPS GENERATOR LAB", "LOADING & MEMORY", "TEST PROFILES"
+        };
+        static const char* titlesES[] = {
+            "SMOOTHFRAME ADAPTIVE", "OBJETIVO ADAPTATIVO", "RENDIMIENTO DE TRIGGERS",
+            "VISUAL Y RECORTE", "FPS GENERATOR LAB", "CARGA Y MEMORIA", "PERFILES DE PRUEBA"
+        };
+        static const char* pagesEN[] = {
+            "SMOOTHFRAME ADAPTIVE:\nsamples game update intervals\nand adjusts optional particle\nwork only after sustained\npressure. Recovery is gradual.\n\n60 FPS = 16.67 ms per update.\nTarget FPS does not unlock FPS\nor change display refresh rate.",
+            "TARGET FPS is a reference for\nSmoothFrame's adaptive quality.\nIt does NOT change Geometry Dash's\nframe cap or Android refresh rate.\n\nSensitivity controls how long\nslow frames must persist before\noptional visual work is reduced.\nHigher sensitivity reacts later.",
+            "MOVE / ROTATE / TRANSFORM-SCALE\nAREA / FOLLOW / ADVANCED FOLLOW\nDYNAMIC ACTIONS / SPAWN are tracked.\nColor updates use sparse sampling.\nThe effect-manager row covers\ncolor, opacity/fade and pulse work.\n\nArea Effects and Effect Manager\nrows include nested work. Do not\nadd nested timings together.\nOriginal trigger code still runs.",
+            "These options affect drawing or\nnew particle-system capacity.\nCulling can cost CPU and may cause\nedge pop-in. No Particles, Trails,\nand ULDM change visual output.\n\nFor vanilla-equivalent tests, keep\nthese options OFF and use the\nVanilla Fidelity profile.",
+            "FRAME LAB records update cadence:\np50/p95/p99, jitter, target-budget\nadherence, 1.5x/2x spikes and\npauses of at least 100 ms.\n\n1% low is estimated from p99.\nIt does not measure panel scanout\nor GPU time and does not generate\nintermediate frames.",
+            "FAST LOAD reduces capacity for\nnew particle systems during level\ninitialization. Max Particles limits\nnew systems when a reduction mode\nis active. Existing systems are not\nresized. This does not reduce level\nobject parsing or texture loading.",
+            "VANILLA FIDELITY disables the\nmod's visual reductions and adaptive\nparticle changes. Diagnostics may\nremain enabled because they observe\nwithout changing game behavior.\n\nUse Custom or another profile to\ntest optional performance features.\nThis is a private test build."
+        };
+        static const char* pagesES[] = {
+            "SMOOTHFRAME ADAPTIVE:\nobserva los intervalos de\nactualizacion del juego y ajusta\ntrabajo opcional de particulas\nsolo tras carga sostenida.\nLa recuperacion es gradual.\n\n60 FPS = 16.67 ms por actualizacion.\nTarget FPS no desbloquea FPS ni\ncambia los Hz de pantalla.",
+            "TARGET FPS es una referencia\npara la calidad adaptativa de\nSmoothFrame. NO cambia el limite\nde FPS del juego ni los Hz de\nAndroid.\n\nSensitivity controla cuanto debe\ndurar una bajada antes de reducir\ntrabajo visual opcional. Un valor\nmayor tarda mas en reaccionar.",
+            "MOVE / ROTATE / TRANSFORM-SCALE\nAREA / FOLLOW / ADVANCED FOLLOW\nDYNAMIC ACTIONS / SPAWN se miden.\nColor usa muestreo reducido.\nEffect Manager agrupa color,\nopacidad/fade y pulse.\n\nArea Effects y Effect Manager\nincluyen trabajo anidado. No sumes\nesos tiempos entre si. El codigo\noriginal de triggers sigue activo.",
+            "Estas opciones afectan el dibujo\no la capacidad de particulas nuevas.\nEl culling puede costar CPU y crear\naparicion tardia en los bordes.\nNo Particles, Trails y ULDM cambian\nla apariencia.\n\nPara pruebas equivalentes a vanilla,\nusa Vanilla Fidelity.",
+            "FRAME LAB registra intervalos:\np50/p95/p99, jitter, porcentaje\ndentro del objetivo, picos 1.5x/2x\ny pausas de al menos 100 ms.\n\n1% low se estima desde p99. No mide\nel panel ni el tiempo GPU, tampoco\ngenera frames intermedios.",
+            "FAST LOAD reduce la capacidad de\nsistemas de particulas nuevos\ndurante la carga. Max Particles\nlimita sistemas nuevos cuando hay\nreduccion activa. Los sistemas ya\ncreados no se redimensionan. No\nreduce lectura de objetos ni texturas.",
+            "VANILLA FIDELITY desactiva las\nreducciones visuales y los cambios\nadaptativos de particulas del mod.\nLos diagnósticos pueden seguir\nactivos porque solo observan.\n\nUsa Custom u otro perfil para\nprobar funciones opcionales. Esta\nes una version privada de pruebas."
+        };
+        auto const& titles = s_cfg.languageSpanish ? titlesES : titlesEN;
+        auto const& pages = s_cfg.languageSpanish ? pagesES : pagesEN;
+        if (m_pageTitle) m_pageTitle->setString(titles[m_page]);
+        if (m_body) m_body->setString(pages[m_page]);
+        if (m_pageCount) m_pageCount->setString(fmt::format("{} / 7", m_page + 1).c_str());
+        updateStatusLine();
+        rebuildControls();
+    }
+
+    void makeVanillaFidelity() {
+        auto mod = Mod::get();
+        mod->setSettingValue<std::string>("profile", "Vanilla");
+        const char* keys[] = {
+            "ultra-low-detail", "cull-particles", "cull-sprites", "cull-editor",
+            "no-particles", "reduce-particles", "no-trails", "no-shake",
+            "no-death", "fast-load", "trim-trigger-effects", "smoothframe-enabled"
+        };
+        for (auto key : keys) mod->setSettingValue<bool>(key, false);
+        mod->setSettingValue<int64_t>("particle-quality", 100);
+        mod->setSettingValue<int64_t>("max-particles", 4096);
+        refreshSettings();
+    }
+
+    void onPrevious(CCObject*) { m_page = std::max(0, m_page - 1); updatePage(); }
+    void onNext(CCObject*) { m_page = std::min(6, m_page + 1); updatePage(); }
+
+    void onControl(CCObject* sender) {
+        auto item = typeinfo_cast<CCMenuItem*>(sender);
+        if (!item) return;
+        auto mod = Mod::get();
+        const int tag = item->getTag();
+        auto enableCustomForGameplayOptions = [&] {
+            if (mod->getSettingValue<std::string>("profile") != "Custom")
+                mod->setSettingValue<std::string>("profile", "Custom");
+        };
+        switch (tag) {
+            case 1:
+                enableCustomForGameplayOptions();
+                mod->setSettingValue<bool>("smoothframe-enabled", !s_cfg.smoothFrameEnabled);
+                break;
+            case 2: case 3: case 6: geode::openSettingsPopup(mod); return;
+            case 4: case 5: {
+                static const int fpsValues[] = {24, 30, 45, 60, 90, 120};
+                auto value = mod->getSettingValue<std::string>("target-fps");
+                int current = 60;
+                try { current = std::stoi(value); } catch (...) {}
+                int index = 3;
+                for (int i = 0; i < 6; ++i) if (fpsValues[i] == current) index = i;
+                index = std::clamp(index + (tag == 5 ? 1 : -1), 0, 5);
+                mod->setSettingValue<std::string>("target-fps", std::to_string(fpsValues[index]));
+                break;
+            }
+            case 7: case 8: {
+                auto value = mod->getSettingValue<int64_t>("adaptive-sensitivity");
+                value = std::clamp<int64_t>(value + (tag == 8 ? 2 : -2), 100, 140);
+                mod->setSettingValue<int64_t>("adaptive-sensitivity", value);
+                break;
+            }
+            case 9:
+                mod->setSettingValue<bool>("trigger-diagnostics", !mod->getSettingValue<bool>("trigger-diagnostics"));
+                resetTriggerMetrics();
+                break;
+            case 10:
+                log::info("Lite FPS private test: trigger profiler reports in the Geode log every 5 seconds while enabled.");
+                break;
+            case 11: case 12: case 13: case 14: case 17: case 18: {
+                enableCustomForGameplayOptions();
+                const char* key = tag == 11 ? "ultra-low-detail" : tag == 12 ? "cull-particles" :
+                    tag == 13 ? "cull-sprites" : tag == 14 ? "no-particles" :
+                    tag == 17 ? "fast-load" : "no-trails";
+                const bool current = tag == 11 ? s_cfg.ultraLowDetail : tag == 12 ? s_cfg.cullParticles :
+                    tag == 13 ? s_cfg.cullSprites : tag == 14 ? s_cfg.noParticles :
+                    tag == 17 ? s_cfg.fastLoad : s_cfg.noTrails;
+                mod->setSettingValue<bool>(key, !current);
+                break;
+            }
+            case 15:
+                mod->setSettingValue<bool>("smoothframe-diagnostics", !mod->getSettingValue<bool>("smoothframe-diagnostics"));
+                break;
+            case 16:
+                mod->setSettingValue<bool>("frame-interpolation-lab", !mod->getSettingValue<bool>("frame-interpolation-lab"));
+                s_frameLabWarningAcknowledged = false;
+                break;
+            case 20: case 21: {
+                enableCustomForGameplayOptions();
+                auto value = static_cast<int64_t>(s_cfg.maxParticlesPerSystem);
+                value = std::clamp<int64_t>(value + (tag == 21 ? 256 : -256), 32, 4096);
+                mod->setSettingValue<int64_t>("max-particles", value);
+                break;
+            }
+            case 19: case 22: geode::openSettingsPopup(mod); return;
+            case 23: {
+                static const char* profiles[] = {"Vanilla", "Intelligent", "Balanced", "Aggressive", "Custom"};
+                auto current = mod->getSettingValue<std::string>("profile");
+                int index = 0;
+                for (int i = 0; i < 5; ++i) if (current == profiles[i]) index = i;
+                mod->setSettingValue<std::string>("profile", profiles[(index + 1) % 5]);
+                break;
+            }
+            case 24: makeVanillaFidelity(); break;
+            case 25: geode::openSettingsPopup(mod); return;
+            default: break;
+        }
+        refreshSettings();
+        updateStatusLine();
+    }
+
+    bool init() {
+        if (!Popup::init(330.f, 264.f)) return false;
+        this->setTitle("LITE FPS | FIELD GUIDE");
+        auto paper = CCLayerColor::create(ccColor4B{225, 207, 163, 255}, 300.f, 206.f);
+        if (paper) {
+            paper->setPosition(CCPointMake(15.f, 32.f));
+            m_mainLayer->addChild(paper, -1);
+        }
+        auto seam = CCLayerColor::create(ccColor4B{135, 103, 62, 190}, 1.f, 184.f);
+        if (seam) {
+            seam->setPosition(CCPointMake(164.5f, 43.f));
+            m_mainLayer->addChild(seam, 0);
+        }
+        m_pageTitle = CCLabelBMFont::create("", "bigFont.fnt");
+        if (m_pageTitle) {
+            m_pageTitle->setScale(0.36f);
+            m_pageTitle->setColor(ccColor3B{68, 48, 30});
+            m_pageTitle->setPosition(CCPointMake(165.f, 222.f));
+            m_mainLayer->addChild(m_pageTitle, 2);
+        }
+        m_body = CCLabelBMFont::create("", "bigFont.fnt");
+        if (m_body) {
+            m_body->setScale(0.25f);
+            m_body->setColor(ccColor3B{56, 43, 28});
+            m_body->setAnchorPoint(CCPointMake(0.f, 1.f));
+            m_body->setPosition(CCPointMake(29.f, 195.f));
+            m_mainLayer->addChild(m_body, 2);
+        }
+        m_statusLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        if (m_statusLabel) {
+            m_statusLabel->setScale(0.27f);
+            m_statusLabel->setColor(ccColor3B{68, 48, 30});
+            m_statusLabel->setPosition(CCPointMake(165.f, 84.f));
+            m_mainLayer->addChild(m_statusLabel, 4);
+        }
+        m_controlMenu = CCMenu::create();
+        if (m_controlMenu) {
+            m_controlMenu->setPosition(CCPointMake(165.f, 0.f));
+            m_mainLayer->addChild(m_controlMenu, 5);
+        }
+        m_navigationMenu = CCMenu::create();
+        if (m_navigationMenu) {
+            m_navigationMenu->setPosition(CCPointZero);
+            m_mainLayer->addChild(m_navigationMenu, 6);
+            auto previous = CCMenuItemFont::create("< PREV", this, menu_selector(LiteFPSGuidebookPopup::onPrevious));
+            auto next = CCMenuItemFont::create("NEXT >", this, menu_selector(LiteFPSGuidebookPopup::onNext));
+            if (previous) { previous->setScale(0.34f); previous->setPosition(CCPointMake(66.f, 18.f)); m_navigationMenu->addChild(previous); }
+            if (next) { next->setScale(0.34f); next->setPosition(CCPointMake(264.f, 18.f)); m_navigationMenu->addChild(next); }
+        }
+        m_pageCount = CCLabelBMFont::create("1 / 7", "bigFont.fnt");
+        if (m_pageCount) {
+            m_pageCount->setScale(0.32f);
+            m_pageCount->setColor(ccColor3B{68, 48, 30});
+            m_pageCount->setPosition(CCPointMake(165.f, 18.f));
+            m_mainLayer->addChild(m_pageCount, 6);
+        }
+        updatePage();
+        return true;
+    }
+
+public:
+    static LiteFPSGuidebookPopup* create() {
+        auto ret = new LiteFPSGuidebookPopup();
+        if (ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
+// A compact in-level panel. Detailed documentation and practical controls now
+// live together in the paginated guidebook rather than separate alert boxes.
 class $modify(LiteFPSLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool isGauntletSpecial) {
         if (!LevelInfoLayer::init(level, isGauntletSpecial)) return false;
@@ -518,120 +988,34 @@ class $modify(LiteFPSLevelInfoLayer, LevelInfoLayer) {
         auto menu = CCMenu::create();
         if (!menu) return true;
         menu->setID("lite-fps-control-panel");
-
-        auto panel = CCLayerColor::create(ccColor4B{10, 14, 24, 218}, 166.f, 260.f);
-        if (panel) {
-            panel->setID("lite-fps-panel-background");
-            panel->setPosition(CCPointMake(-83.f, -130.f));
-            menu->addChild(panel, -10);
-        }
+        auto panel = CCLayerColor::create(ccColor4B{10, 14, 24, 218}, 166.f, 220.f);
+        if (panel) { panel->setPosition(CCPointMake(-83.f, -110.f)); menu->addChild(panel, -10); }
 
         auto heading = CCLabelBMFont::create("LITE FPS", "bigFont.fnt");
-        if (heading) {
-            heading->setScale(0.48f);
-            heading->setPosition(CCPointMake(0.f, 112.f));
-            menu->addChild(heading);
-        }
-        auto subheading = CCLabelBMFont::create(s_cfg.languageSpanish ? "CONTROLES DE RENDIMIENTO" : "PERFORMANCE CONTROL", "bigFont.fnt");
-        if (subheading) {
-            subheading->setScale(0.25f);
-            subheading->setPosition(CCPointMake(0.f, 94.f));
-            menu->addChild(subheading);
-        }
+        if (heading) { heading->setScale(0.48f); heading->setPosition(CCPointMake(0.f, 91.f)); menu->addChild(heading); }
+        auto subheading = CCLabelBMFont::create("PRIVATE TEST BUILD", "bigFont.fnt");
+        if (subheading) { subheading->setScale(0.23f); subheading->setPosition(CCPointMake(0.f, 72.f)); menu->addChild(subheading); }
 
-        auto uldmToggle = CCMenuItemToggler::createWithStandardSprites(
-            this, menu_selector(LiteFPSLevelInfoLayer::onToggleUldm), 0.62f
-        );
+        auto uldmToggle = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(LiteFPSLevelInfoLayer::onToggleUldm), 0.62f);
         if (uldmToggle) {
             uldmToggle->setID("lite-fps-ultra-low-detail-toggle");
             uldmToggle->toggle(s_cfg.ultraLowDetail);
-            uldmToggle->setPosition(CCPointMake(-58.f, 70.f));
+            uldmToggle->setPosition(CCPointMake(-58.f, 48.f));
             menu->addChild(uldmToggle);
         }
-        auto uldmLabel = CCLabelBMFont::create(s_cfg.languageSpanish ? "DETALLE ULTRA BAJO" : "ULTRA LOW DETAIL", "bigFont.fnt");
-        if (uldmLabel) {
-            uldmLabel->setScale(0.28f);
-            uldmLabel->setAnchorPoint(CCPointMake(0.f, 0.5f));
-            uldmLabel->setPosition(CCPointMake(-39.f, 70.f));
-            menu->addChild(uldmLabel);
-        }
-        auto topDivider = CCLayerColor::create(ccColor4B{70, 82, 105, 180}, 132.f, 1.f);
-        if (topDivider) {
-            topDivider->setPosition(CCPointMake(-66.f, 56.f));
-            menu->addChild(topDivider);
-        }
+        auto uldmLabel = CCLabelBMFont::create("ULTRA LOW DETAIL", "bigFont.fnt");
+        if (uldmLabel) { uldmLabel->setScale(0.27f); uldmLabel->setAnchorPoint(CCPointMake(0.f, 0.5f)); uldmLabel->setPosition(CCPointMake(-39.f, 48.f)); menu->addChild(uldmLabel); }
 
-        const char* pageNamesEN[] = {"OVERVIEW", "TRIGGER PERFORMANCE", "VISUALS & MEMORY", "SMOOTHFRAME", "FRAME LAB"};
-        const char* pageNamesES[] = {"RESUMEN", "RENDIMIENTO DE TRIGGERS", "VISUAL Y MEMORIA", "SMOOTHFRAME", "FRAME LAB"};
-        const float pageY[] = {42.f, 22.f, 2.f, -18.f, -38.f};
-        for (int page = 0; page < 5; ++page) {
-            auto pageButton = CCMenuItemFont::create(
-                s_cfg.languageSpanish ? pageNamesES[page] : pageNamesEN[page],
-                this, menu_selector(LiteFPSLevelInfoLayer::onOpenInfoPage)
-            );
-            if (pageButton) {
-                pageButton->setID(fmt::format("lite-fps-help-page-{}", page + 1));
-                pageButton->setTag(page + 1);
-                pageButton->setScale(0.33f);
-                pageButton->setPosition(CCPointMake(0.f, pageY[page]));
-                menu->addChild(pageButton);
-            }
-        }
+        auto guide = CCMenuItemFont::create("OPEN GUIDEBOOK", this, menu_selector(LiteFPSLevelInfoLayer::onOpenGuidebook));
+        if (guide) { guide->setScale(0.42f); guide->setPosition(CCPointMake(0.f, 8.f)); menu->addChild(guide); }
+        auto settings = CCMenuItemFont::create("GEODE SETTINGS", this, menu_selector(LiteFPSLevelInfoLayer::onOpenSettings));
+        if (settings) { settings->setScale(0.36f); settings->setPosition(CCPointMake(0.f, -24.f)); menu->addChild(settings); }
 
-        auto bottomDivider = CCLayerColor::create(ccColor4B{70, 82, 105, 180}, 132.f, 1.f);
-        if (bottomDivider) {
-            bottomDivider->setPosition(CCPointMake(-66.f, -52.f));
-            menu->addChild(bottomDivider);
-        }
-
-        auto frameLabToggle = CCMenuItemToggler::createWithStandardSprites(
-            this, menu_selector(LiteFPSLevelInfoLayer::onToggleFrameLab), 0.58f
-        );
-        if (frameLabToggle) {
-            frameLabToggle->setID("lite-fps-frame-lab-toggle");
-            frameLabToggle->toggle(s_cfg.frameInterpolationLab);
-            frameLabToggle->setPosition(CCPointMake(-58.f, -68.f));
-            menu->addChild(frameLabToggle);
-        }
-        auto frameLabLabel = CCLabelBMFont::create(s_cfg.languageSpanish ? "LAB EXPERIMENTAL" : "EXPERIMENTAL LAB", "bigFont.fnt");
-        if (frameLabLabel) {
-            frameLabLabel->setScale(0.28f);
-            frameLabLabel->setAnchorPoint(CCPointMake(0.f, 0.5f));
-            frameLabLabel->setPosition(CCPointMake(-39.f, -68.f));
-            menu->addChild(frameLabLabel);
-        }
-
-        auto triggerToggle = CCMenuItemToggler::createWithStandardSprites(
-            this, menu_selector(LiteFPSLevelInfoLayer::onToggleTriggerDiagnostics), 0.58f
-        );
-        if (triggerToggle) {
-            triggerToggle->setID("lite-fps-trigger-diagnostics-toggle");
-            triggerToggle->toggle(s_cfg.triggerDiagnostics);
-            triggerToggle->setPosition(CCPointMake(-58.f, -91.f));
-            menu->addChild(triggerToggle);
-        }
-        auto triggerLabel = CCLabelBMFont::create(s_cfg.languageSpanish ? "MEDIR TRIGGERS" : "PROFILE TRIGGERS", "bigFont.fnt");
-        if (triggerLabel) {
-            triggerLabel->setScale(0.27f);
-            triggerLabel->setAnchorPoint(CCPointMake(0.f, 0.5f));
-            triggerLabel->setPosition(CCPointMake(-39.f, -91.f));
-            menu->addChild(triggerLabel);
-        }
-
-        auto settingsButton = CCMenuItemFont::create(
-            s_cfg.languageSpanish ? "AJUSTES DE GEODE" : "GEODE SETTINGS",
-            this, menu_selector(LiteFPSLevelInfoLayer::onOpenSettings)
-        );
-        if (settingsButton) {
-            settingsButton->setID("lite-fps-open-settings");
-            settingsButton->setScale(0.38f);
-            settingsButton->setPosition(CCPointMake(0.f, -116.f));
-            menu->addChild(settingsButton);
-        }
-
+        auto status = CCLabelBMFont::create(s_cfg.profile == "Vanilla" ? "VANILLA FIDELITY" : "EXPERIMENTAL PROFILE", "bigFont.fnt");
+        if (status) { status->setScale(0.24f); status->setPosition(CCPointMake(0.f, -62.f)); menu->addChild(status); }
         auto director = CCDirector::get();
         if (director) {
-            const auto win = director->getWinSize();
+            auto win = director->getWinSize();
             menu->setPosition(CCPointMake(win.width - 91.f, win.height * 0.60f));
             this->addChild(menu, 100);
         }
@@ -642,125 +1026,13 @@ class $modify(LiteFPSLevelInfoLayer, LevelInfoLayer) {
         auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!toggle) return;
         const bool enabled = toggle->isToggled();
-        Mod::get()->setSettingValue<bool>("ultra-low-detail", enabled);
+        auto mod = Mod::get();
+        if (mod->getSettingValue<std::string>("profile") != "Custom") mod->setSettingValue<std::string>("profile", "Custom");
+        mod->setSettingValue<bool>("ultra-low-detail", enabled);
         s_cfg.ultraLowDetail = enabled;
     }
-
-    void onToggleFrameLab(CCObject* sender) {
-        auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender);
-        if (!toggle) return;
-        const bool enabled = toggle->isToggled();
-        Mod::get()->setSettingValue<bool>("frame-interpolation-lab", enabled);
-        s_cfg.frameInterpolationLab = enabled;
-        if (enabled) {
-            showFrameLabWarning();
-        } else {
-            s_frameLabWarningAcknowledged = false;
-        }
-    }
-
-    void onToggleTriggerDiagnostics(CCObject* sender) {
-        auto toggle = typeinfo_cast<CCMenuItemToggler*>(sender);
-        if (!toggle) return;
-        const bool enabled = toggle->isToggled();
-        Mod::get()->setSettingValue<bool>("trigger-diagnostics", enabled);
-        s_cfg.triggerDiagnostics = enabled;
-        resetTriggerMetrics();
-        log::info("Trigger diagnostics {}. No trigger logic is replaced or skipped.", enabled ? "enabled" : "disabled");
-    }
-
-    void onOpenInfoPage(CCObject* sender) {
-        refreshSettings();
-        auto item = typeinfo_cast<CCMenuItem*>(sender);
-        const int page = item ? std::clamp(item->getTag(), 1, 5) : 1;
-        const bool es = s_cfg.languageSpanish;
-
-        const char* title = es
-            ? (page == 1 ? "Lite FPS - Resumen" : page == 2 ? "Lite FPS - Triggers" : page == 3 ? "Lite FPS - Visual y memoria" : page == 4 ? "Lite FPS - SmoothFrame" : "Lite FPS - Frame Lab")
-            : (page == 1 ? "Lite FPS - Overview" : page == 2 ? "Lite FPS - Trigger Performance" : page == 3 ? "Lite FPS - Visuals and Memory" : page == 4 ? "Lite FPS - SmoothFrame" : "Lite FPS - Frame Lab");
-
-        const char* pageText = nullptr;
-        if (es && page == 1) {
-            pageText =
-                "PERFILES Y FUNCIONAMIENTO\n\n"
-                "INTELLIGENT: mide el tiempo de actualizacion y reduce gradualmente parte del trabajo visual opcional cuando la carga se mantiene alta.\n\n"
-                "BALANCED: reduce la capacidad de sistemas de particulas nuevos. Los sistemas ya creados no se redimensionan.\n\n"
-                "AGGRESSIVE: aplica una reduccion visual mas fuerte y omite parte del dibujo de particulas. Puede cambiar mas la apariencia.\n\n"
-                "CUSTOM: utiliza tus opciones individuales.\n\n"
-                "IMPORTANTE: estos perfiles no reducen el numero total de objetos ni sustituyen el sistema original de triggers de Geometry Dash.";
-        } else if (es && page == 2) {
-            pageText =
-                "MEDICION DEL PROCESAMIENTO DE TRIGGERS\n\n"
-                "MOVE: mide el tiempo de la pasada original que aplica movimientos a grupos.\n\n"
-                "ROTATE: mide el procesamiento original de rotaciones.\n\n"
-                "TRANSFORM / SCALE: mide la pasada original de transformaciones, incluidas las operaciones de escala procesadas ahi.\n\n"
-                "AREA: mide la pasada original de efectos de area.\n\n"
-                "PULSE: se procesa por otra ruta del gestor de efectos y aun no esta incluido en este perfilador.\n\n"
-                "Esta herramienta solo mide CPU y registra promedio, maximo y llamadas. NO reemplaza, omite ni reordena triggers. Se activa por separado y esta desactivada por defecto. Para optimizar de verdad, primero necesitamos comparar niveles reales y comprobar resultados frame a frame.";
-        } else if (es && page == 3) {
-            pageText =
-                "OPCIONES VISUALES Y MEMORIA\n\n"
-                "PARTICULAS: puedes ocultarlas, reducir la capacidad de sistemas nuevos o recortar sistemas fuera de pantalla. El recorte necesita calculos extra.\n\n"
-                "SPRITES: el recorte solo afecta sprites compatibles y puede costar CPU en niveles con muchisimos objetos. Esta desactivado por defecto.\n\n"
-                "FAST LOAD: reduce la capacidad de particulas creadas durante la carga; no evita leer objetos ni cargar texturas.\n\n"
-                "TRAILS / SHAKE / DEATH FX: ocultan efectos visuales, pero no alteran colisiones, muerte, triggers ni fisica.\n\n"
-                "Consejo: cambia una opcion a la vez y comprueba que no desaparezcan efectos importantes del nivel.";
-        } else if (es && page == 4) {
-            pageText =
-                "SMOOTHFRAME Y ESTABILIDAD\n\n"
-                "SMOOTHFRAME ADAPTIVE: observa la duracion de las actualizaciones y ajusta solo trabajo opcional de particulas cuando detecta carga sostenida.\n\n"
-                "60 FPS = 16.67 ms por actualizacion como referencia. Target FPS no desbloquea FPS ni cambia los Hz de pantalla.\n\n"
-                "DIAGNOSTICS: muestra promedio, minimo, maximo y jitter de los intervalos observados. Son datos del delta de actualizacion del juego, no una medicion directa del refresco fisico del panel.";
-        } else if (es) {
-            pageText =
-                "FRAME LAB - FUNCION EXPERIMENTAL\n\n"
-                "ESTADO: fase temprana. Recopila estadisticas ligeras de intervalos de actualizacion para investigar futuras tecnicas de interpolacion.\n\n"
-                "NO captura la imagen final de la pantalla, no calcula vectores de movimiento y NO genera frames intermedios. Tampoco aumenta los FPS reales ni promete menor latencia.\n\n"
-                "ROADMAP: validar captura GLES, estudiar estimacion de movimiento, medir coste de GPU/RAM y latencia, y solo entonces probar interpolacion real.";
-        } else if (page == 1) {
-            pageText =
-                "PROFILES AND HOW IT WORKS\n\n"
-                "INTELLIGENT: measures update delta and gradually reduces optional particle work when high load is sustained.\n\n"
-                "BALANCED: reduces the capacity of newly created particle systems. Existing systems are not resized.\n\n"
-                "AGGRESSIVE: applies stronger visual reduction and skips some particle drawing. The level may look different.\n\n"
-                "CUSTOM: uses your individual settings.\n\n"
-                "IMPORTANT: presets do not reduce total object count or replace Geometry Dash's original trigger system.";
-        } else if (page == 2) {
-            pageText =
-                "TRIGGER PROCESSING PROFILER\n\n"
-                "MOVE: times the original group-movement processing pass.\n\n"
-                "ROTATE: times the original rotation-processing pass.\n\n"
-                "TRANSFORM / SCALE: times the original transform pass, including scale operations handled there.\n\n"
-                "AREA: times the original area-effects pass.\n\n"
-                "PULSE: runs through a separate effect-manager path and is not included in this profiler yet.\n\n"
-                "This tool records CPU time, average, maximum, and call count. It does NOT replace, skip, or reorder triggers. It is opt-in and OFF by default. Real optimization requires profiling representative levels and frame-by-frame equivalence tests.";
-        } else if (page == 3) {
-            pageText =
-                "VISUAL AND MEMORY OPTIONS\n\n"
-                "PARTICLES: hide them, reduce the capacity of new systems, or cull systems outside the screen. Culling requires extra bounds calculations.\n\n"
-                "SPRITES: culling affects eligible sprites only and may cost CPU in levels with thousands of objects. It is OFF by default.\n\n"
-                "FAST LOAD: reduces capacity for particle systems created during level initialization; it cannot skip object parsing or texture loading.\n\n"
-                "TRAILS / SHAKE / DEATH FX: hide visual effects but do not change collisions, death, triggers, or physics.\n\n"
-                "Tip: change one option at a time and check that important level effects remain visible.";
-        } else if (page == 4) {
-            pageText =
-                "SMOOTHFRAME AND STABILITY\n\n"
-                "SMOOTHFRAME ADAPTIVE: samples game update intervals and adjusts optional particle work only after sustained pressure. Recovery is gradual.\n\n"
-                "60 FPS = 16.67 ms per update as a reference. Target FPS does not unlock FPS or change display refresh rate.\n\n"
-                "DIAGNOSTICS: reports average, minimum, maximum, and jitter of observed update intervals. This is not a direct measurement of the panel's physical presentation cadence.";
-        } else {
-            pageText =
-                "FRAME LAB - EXPERIMENTAL FEATURE\n\n"
-                "STATUS: early development. It collects lightweight statistics from game update intervals for future interpolation research.\n\n"
-                "IT DOES NOT capture the final screen image, calculate motion vectors, or generate intermediate frames. It does not increase real FPS or promise lower latency.\n\n"
-                "ROADMAP: validate GLES capture, investigate motion estimation, measure GPU/RAM cost and latency, and only then test real interpolation.";
-        }
-        FLAlertLayer::create(title, pageText, es ? "Cerrar" : "Close")->show();
-    }
-
-    void onOpenSettings(CCObject*) {
-        geode::openSettingsPopup(Mod::get());
-    }
+    void onOpenGuidebook(CCObject*) { LiteFPSGuidebookPopup::create()->show(); }
+    void onOpenSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 };
 
 class $modify(LiteFPSPlayLayer, PlayLayer) {
@@ -779,6 +1051,10 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
         uint32_t frameTimeWindowCount = 0;
         uint32_t frameTimeWindowCursor = 0;
         uint32_t measuredFrames = 0;
+        uint32_t overBudgetFrames = 0;
+        uint32_t stutterFrames = 0;
+        uint32_t severeStutterFrames = 0;
+        uint32_t longStallFrames = 0;
         bool frameLabWarningShown = false;
     };
 
@@ -805,6 +1081,10 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
         fields->frameTimeWindowCount = 0;
         fields->frameTimeWindowCursor = 0;
         fields->measuredFrames = 0;
+        fields->overBudgetFrames = 0;
+        fields->stutterFrames = 0;
+        fields->severeStutterFrames = 0;
+        fields->longStallFrames = 0;
         fields->frameLabWarningShown = s_frameLabWarningAcknowledged;
         resetTriggerMetrics();
 
@@ -835,6 +1115,18 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
             refreshSettings();
         }
 
+        const bool adaptiveActive = isIntelligent() && s_cfg.enableAdaptive && s_cfg.smoothFrameEnabled;
+        const bool collectFrameData = s_cfg.smoothFrameDiagnostics || s_cfg.frameInterpolationLab;
+        const bool needTriggerDiagnostics = s_cfg.triggerDiagnostics;
+        // Vanilla Fidelity with diagnostics disabled takes a very short path:
+        // no delta-time query, ring-buffer work, sorting, or adaptive bookkeeping.
+        if (!adaptiveActive && !collectFrameData && !needTriggerDiagnostics) {
+            fields->averageFrameTime = 0.f;
+            fields->adaptiveTimer = 0.f;
+            fields->diagnosticsTimer = 0.f;
+            return;
+        }
+
         auto director = CCDirector::get();
         float sample = director ? director->getDeltaTime() : dt;
         if (!std::isfinite(sample) || sample <= 0.f) sample = dt;
@@ -846,9 +1138,12 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
 
         // SmoothFrame diagnostics and Frame Lab share one small cadence sampler.
         // Frame Lab only records timing data; it does not synthesize or present frames.
-        const bool collectFrameData =
-            (s_cfg.smoothFrameEnabled && s_cfg.smoothFrameDiagnostics) || s_cfg.frameInterpolationLab;
         if (collectFrameData) {
+            const float targetFrameBudget = 1.f / static_cast<float>(std::clamp(s_cfg.targetFps, 24, 120));
+            if (sample > targetFrameBudget) ++fields->overBudgetFrames;
+            if (sample > targetFrameBudget * 1.5f) ++fields->stutterFrames;
+            if (sample > targetFrameBudget * 2.f) ++fields->severeStutterFrames;
+            if (sample >= 0.100f) ++fields->longStallFrames;
             if (fields->measuredFrames == 0) {
                 fields->minFrameTime = sample;
                 fields->maxFrameTime = sample;
@@ -878,13 +1173,17 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
                 };
                 const float p50Ms = sortedWindow[percentileIndex(0.50f)] * 1000.f;
                 const float p95Ms = sortedWindow[percentileIndex(0.95f)] * 1000.f;
-                if (s_cfg.smoothFrameEnabled && s_cfg.smoothFrameDiagnostics) {
-                    log::info("SmoothFrame update-delta: reciprocal {:.1f} FPS | avg {:.2f} ms | p50 {:.2f} ms | p95 {:.2f} ms | min {:.2f} ms | max {:.2f} ms | jitter {:.2f} ms | samples {}. Not a physical display-presentation measurement.",
-                        avgFps, avg * 1000.f, p50Ms, p95Ms, fields->minFrameTime * 1000.f, fields->maxFrameTime * 1000.f, jitterMs, fields->measuredFrames);
+                const float p99Ms = sortedWindow[percentileIndex(0.99f)] * 1000.f;
+                const float onePercentLow = p99Ms > 0.f ? 1000.f / p99Ms : 0.f;
+                const float overBudgetPct = 100.f * static_cast<float>(fields->overBudgetFrames) / static_cast<float>(fields->measuredFrames);
+                if (s_cfg.smoothFrameDiagnostics) {
+                    log::info("SmoothFrame update-delta: reciprocal {:.1f} FPS | avg {:.2f} ms | p50 {:.2f} ms | p95 {:.2f} ms | p99 {:.2f} ms | 1% low est. {:.1f} FPS | min {:.2f} ms | max {:.2f} ms | jitter {:.2f} ms | over-budget {:.1f}% | samples {}. Times are update intervals, not physical panel presentation.",
+                        avgFps, avg * 1000.f, p50Ms, p95Ms, p99Ms, onePercentLow, fields->minFrameTime * 1000.f, fields->maxFrameTime * 1000.f, jitterMs, overBudgetPct, fields->measuredFrames);
                 }
                 if (s_cfg.frameInterpolationLab) {
-                    log::info("Frame Lab [EXPERIMENTAL]: update-delta reciprocal {:.1f} FPS | avg {:.2f} ms | p50 {:.2f} ms | p95 {:.2f} ms | jitter {:.2f} ms | samples {} | synthetic frames OFF. Final-frame capture, motion estimation, and presentation integration are not implemented.",
-                        avgFps, avg * 1000.f, p50Ms, p95Ms, jitterMs, fields->measuredFrames);
+                    log::info("Frame Lab [EXPERIMENTAL]: update-delta {:.1f} reciprocal FPS | avg {:.2f} ms | p50 {:.2f} ms | p95 {:.2f} ms | p99 {:.2f} ms | 1% low est. {:.1f} FPS | jitter {:.2f} ms | within target {:.1f}% | >1.5x {} | >2x {} | >100ms {} | samples {} | synthetic frames OFF. No direct panel/GPU timing.",
+                        avgFps, avg * 1000.f, p50Ms, p95Ms, p99Ms, onePercentLow, jitterMs, 100.f - overBudgetPct,
+                        fields->stutterFrames, fields->severeStutterFrames, fields->longStallFrames, fields->measuredFrames);
                 }
                 fields->diagnosticsTimer = 0.f;
                 fields->frameTimeSum = 0.f;
@@ -892,6 +1191,10 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
                 fields->minFrameTime = sample;
                 fields->maxFrameTime = sample;
                 fields->measuredFrames = 1;
+                fields->overBudgetFrames = sample > targetFrameBudget ? 1u : 0u;
+                fields->stutterFrames = sample > targetFrameBudget * 1.5f ? 1u : 0u;
+                fields->severeStutterFrames = sample > targetFrameBudget * 2.f ? 1u : 0u;
+                fields->longStallFrames = sample >= 0.100f ? 1u : 0u;
                 fields->frameTimeWindow.fill(0.f);
                 fields->frameTimeWindow[0] = sample;
                 fields->frameTimeWindowCount = 1;
@@ -902,9 +1205,13 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
             fields->frameTimeSum = 0.f;
             fields->frameTimeJitterSum = 0.f;
             fields->measuredFrames = 0;
+            fields->overBudgetFrames = 0;
+            fields->stutterFrames = 0;
+            fields->severeStutterFrames = 0;
+            fields->longStallFrames = 0;
             fields->frameTimeWindow.fill(0.f);
             fields->frameTimeWindowCount = 0;
-        fields->frameTimeWindowCursor = 0;
+            fields->frameTimeWindowCursor = 0;
         }
 
         if (s_cfg.triggerDiagnostics) {

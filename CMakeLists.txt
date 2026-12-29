@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
-project(LiteFPSBismuth VERSION 0.5.2 LANGUAGES CXX)
+project(LiteFPSBismuth VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,13 +28,30 @@ elseif (ANDROID)
         src/bismuth/gl_android.cpp
         src/bismuth/batching.cpp
     )
+elseif(APPLE)
+    # Initial Apple port: compile the shared Geode runtime/hooks on both
+    # targets. The Bismuth renderer remains disabled until native context
+    # ownership, shader state restoration, and presentation are validated.
+    if (IOS OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set(LFB_APPLE_TARGET "IOS")
+        message(STATUS "Lite FPS: preparing initial iOS shared-hook build")
+    else()
+        set(LFB_APPLE_TARGET "MACOS")
+        message(STATUS "Lite FPS: preparing initial macOS shared-hook build")
+    endif()
 else()
-    message(FATAL_ERROR "Unsupported platform. Build only Win64 or Android32/Android64.")
+    message(FATAL_ERROR "Unsupported platform. Supported targets: Win64, Android32/64, MacOS, iOS.")
 endif()
 
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 setup_geode_mod(${PROJECT_NAME})
 target_include_directories(${PROJECT_NAME} PRIVATE src)
+
+if (LFB_APPLE_TARGET STREQUAL "IOS")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE LFB_BUILD_IOS=1 LFB_APPLE_RENDERER_AVAILABLE=0)
+elseif (LFB_APPLE_TARGET STREQUAL "MACOS")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE LFB_BUILD_MACOS=1 LFB_APPLE_RENDERER_AVAILABLE=0)
+endif()
 
 if (ANDROID)
     find_library(LFB_EGL_LIBRARY EGL REQUIRED)

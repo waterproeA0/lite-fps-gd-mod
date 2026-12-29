@@ -2,13 +2,15 @@
   "geode": "6.0.0",
   "gd": {
     "win": "2.2091",
-    "android": "2.2091"
+    "android": "2.2091",
+    "mac": "2.2091",
+    "ios": "2.2091"
   },
   "id": "tunombre.lite-fps",
   "name": "Lite FPS + Bismuth Mobile",
-  "version": "v0.5.2",
+  "version": "v0.6.0-alpha.3-private",
   "developer": "Lite FPS Project",
-  "description": "Performance and diagnostics tools for Geometry Dash 2.2091 and Geode 6.x. Includes adaptive optional-particle workload, conservative visual culling, update-delta and jitter telemetry, opt-in CPU timing for Move, nested Move-step, Rotate, Transform/Scale, and Area trigger passes, and an experimental Frame Lab. Android uses OpenGL ES. Trigger diagnostics do not alter trigger logic; Pulse timing, true frame generation, and the full Bismuth renderer are not implemented yet.",
+  "description": "PRIVATE ALPHA 3 — Lite FPS + Bismuth Mobile for Geometry Dash 2.2091 / Geode 6.x. Adds persistent profile application so Vanilla, Intelligent, Balanced, Aggressive and Custom update the actual Geode settings and runtime configuration. Includes the opaque project logo, expanded FPS Generator research status, and initial shared-hook build preparation for Windows, Android32/64, macOS and iOS. Trigger internals and custom renderer acceleration remain experimental/unverified; no synthetic frame generation is claimed. Keep private while vanilla-equivalence and device tests are incomplete.",
   "tags": [
     "performance",
     "graphics",
@@ -18,7 +20,10 @@
     "windows",
     "editor",
     "experimental",
-    "configurable"
+    "configurable",
+    "macos",
+    "ios",
+    "private-alpha"
   ],
   "settings": {
     "title-smoothframe": {
@@ -29,24 +34,24 @@
     "smoothframe-enabled": {
       "type": "bool",
       "name": "SmoothFrame Adaptive",
-      "description": "Enables frame-time sampling and sustained-pressure adaptation of optional particle work. It does not change physics, trigger timing, input, audio, display refresh rate, or the game frame cap.",
+      "description": "Enables frame-time sampling and sustained-pressure adaptation of optional particle work. Automatically disabled by Vanilla Fidelity. It does not change physics, trigger timing, input, audio, display refresh rate, or the game frame cap.",
       "default": true
     },
     "smoothframe-diagnostics": {
       "type": "bool",
       "name": "SmoothFrame Diagnostics",
-      "description": "Logs average FPS, average/minimum/maximum frame time, and frame-time jitter at intervals. Disabled by default to keep the log quiet.",
+      "description": "Logs update-delta average, min/max, p50/p95/p99, jitter, estimated 1% low, and the share of samples above the configured frame budget. This is not physical display-presentation timing. Disabled by default.",
       "default": false
     },
     "title-frame-lab": {
       "type": "title",
-      "name": "EXPERIMENTAL FRAME LAB",
-      "description": "Early research mode. It records frame cadence and jitter only; it does not synthesize or insert frames."
+      "name": "FPS GENERATOR RESEARCH / FRAME LAB",
+      "description": "Research panel for frame pacing and possible interpolation. The current Frame Lab is measurement-only; it does not synthesize, insert, or present intermediate frames. A real generator still requires a verified final-frame capture path, motion estimation, the live render pipeline, and platform presentation integration."
     },
     "frame-interpolation-lab": {
       "type": "bool",
-      "name": "Enable Experimental Frame Lab",
-      "description": "EXPERIMENTAL — EARLY DEVELOPMENT. Enables lightweight frame-cadence and jitter telemetry for future interpolation research. It does NOT generate intermediate frames, improve visual smoothness, change input/physics/audio, or guarantee higher FPS. Activation shows a warning in the in-game panel or at the start of gameplay when enabled here.",
+      "name": "Enable FPS Generator Research Lab",
+      "description": "EXPERIMENTAL — MEASUREMENT ONLY. Records update-delta p50/p95/p99, jitter, target-budget adherence, stutter thresholds, and estimated 1% low. It does NOT generate frames, capture the final framebuffer, or measure physical panel presentation or GPU execution time. Keep disabled for normal play.",
       "default": false
     },
     "title-trigger-diagnostics": {
@@ -57,7 +62,7 @@
     "trigger-diagnostics": {
       "type": "bool",
       "name": "Trigger Diagnostics",
-      "description": "Measures CPU time for the original Move, nested Move-step, Rotate, Transform/Scale, and Area processing passes. Logs average, maximum, and call count every 5 seconds. Move-step time is nested inside Move and must not be added to the Move total. This is profiling only: it does not optimize, skip, reorder, or replace triggers. Pulse processing is not included yet. OFF by default to avoid profiling overhead.",
+      "description": "Counts all calls and samples CPU duration once in every four calls for Move, Rotate, Transform/Scale, Area, Follow, Advanced Follow, dynamic object actions, Area effects, effect-manager updates, and spawn-trigger updates. Per-object color updates are sampled once in every 32 calls. Call-based sampling works in gameplay and editor. Area Effects can overlap Area; effect-manager update can overlap internal color/opacity/pulse work. Do not sum overlapping rows. Diagnostics only; no trigger algorithm is skipped, reordered, or replaced.",
       "default": false
     },
     "title-general": {
@@ -67,10 +72,11 @@
     },
     "profile": {
       "type": "string",
-      "name": "Preset",
-      "description": "Intelligent adapts particle drawing to slow frames; Balanced reduces NEW particle-system capacity; Aggressive skips some particle drawing and cosmetic effects without expensive per-sprite bounds checks; Custom uses individual settings. Presets do not reduce level object count or optimize original triggers.",
-      "default": "Intelligent",
+      "name": "Test Profile",
+      "description": "Vanilla preserves original visual output and disables mod visual reductions. Intelligent adapts optional particle drawing during sustained slowdowns; Balanced reduces new particle-system capacity; Aggressive applies stronger visual reductions; Custom uses individual settings.",
+      "default": "Vanilla",
       "one-of": [
+        "Vanilla",
         "Intelligent",
         "Balanced",
         "Aggressive",
@@ -80,7 +86,7 @@
     "ui-language": {
       "type": "string",
       "name": "Language",
-      "description": "Language used by the in-game help panel and diagnostic messages. Geode settings remain in English.",
+      "description": "Language used by the in-game guidebook and diagnostic messages. Geode settings remain in English.",
       "default": "English",
       "one-of": [
         "English",
