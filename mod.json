@@ -1,18 +1,84 @@
 {
   "geode": "6.0.0",
-  "gd": { "win": "2.2091", "android": "2.2091" },
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
   "id": "tunombre.lite-fps",
   "name": "Lite FPS",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "developer": "TuNombre",
-  "description": "Opciones de optimización sin ventajas de juego.",
+  "description": "Performance optimizations for Geometry Dash. More FPS, faster level loading, culling and visual reductions. No gameplay advantages. / Optimizaciones de rendimiento: más FPS, carga más rápida de niveles, culling y reducción de efectos visuales. Sin ventajas de juego.",
   "settings": {
-    "cull": { "type": "bool", "name": "Ocultar partículas fuera de pantalla", "default": true },
-    "no-particles": { "type": "bool", "name": "Quitar todas las partículas", "default": false },
-    "no-trails": { "type": "bool", "name": "Quitar estelas (no la de la wave)", "default": false },
-    "no-shake": { "type": "bool", "name": "Sin temblor de pantalla", "default": false },
-    "no-death": { "type": "bool", "name": "Sin efecto de muerte", "default": false },
-    "auto": { "type": "bool", "name": "Modo automático si bajan los FPS", "default": true },
-    "target-fps": { "type": "int", "name": "FPS objetivo", "default": 60, "min": 30, "max": 360 }
+    "title-visual": {
+      "type": "title",
+      "name": "Visual Optimizations / Optimizaciones visuales"
+    },
+    "cull": {
+      "type": "bool",
+      "name": "Cull offscreen particles & trails / Ocultar partículas y estelas fuera de pantalla",
+      "description": "Does not draw particles and trails that are outside the screen (with margin). Big FPS gain on heavy levels. / No dibuja partículas y estelas que están fuera de la pantalla. Gran ganancia de FPS en niveles pesados.",
+      "default": true
+    },
+    "no-particles": {
+      "type": "bool",
+      "name": "Disable all particles / Quitar todas las partículas",
+      "description": "Completely disables particle systems. Maximum performance, looks very plain. / Desactiva completamente los sistemas de partículas. Máximo rendimiento, se ve muy plano.",
+      "default": false
+    },
+    "reduce-particles": {
+      "type": "bool",
+      "name": "Reduce particle density / Reducir densidad de partículas",
+      "description": "Halves the amount of particles created. Good balance between looks and FPS, also helps level load time. / Reduce a la mitad la cantidad de partículas. Buen equilibrio entre aspecto y FPS, también ayuda a la carga del nivel.",
+      "default": true
+    },
+    "no-trails": {
+      "type": "bool",
+      "name": "Disable trails (except wave) / Quitar estelas (excepto wave)",
+      "description": "Removes motion streaks / trails. Does not affect the wave trail. / Elimina las estelas de movimiento. No afecta la estela de la wave.",
+      "default": false
+    },
+    "no-glow": {
+      "type": "bool",
+      "name": "Disable object glow / Desactivar glow de objetos",
+      "description": "Forces no glow on game objects. Reduces overdraw and improves FPS on glowing levels. / Fuerza sin glow en los objetos. Reduce overdraw y mejora FPS en niveles con mucho glow.",
+      "default": false
+    },
+    "no-shake": {
+      "type": "bool",
+      "name": "No camera shake / Sin temblor de pantalla",
+      "description": "Disables camera shake effects. / Desactiva los temblores de cámara.",
+      "default": false
+    },
+    "no-death": {
+      "type": "bool",
+      "name": "No death effect / Sin efecto de muerte",
+      "description": "Skips the death particle/explosion effect. / Omite el efecto de partículas/explosión al morir.",
+      "default": false
+    },
+    "title-load": {
+      "type": "title",
+      "name": "Loading & Auto / Carga y automático"
+    },
+    "fast-load": {
+      "type": "bool",
+      "name": "Faster level loading / Carga de nivel más rápida",
+      "description": "During level creation, temporarily disables heavy particle/trail drawing to reduce stutter when opening a level. / Durante la creación del nivel, desactiva temporalmente el dibujo pesado de partículas/estelas para reducir el stutter al abrir un nivel.",
+      "default": true
+    },
+    "auto": {
+      "type": "bool",
+      "name": "Auto low-detail when FPS drops / Modo automático si bajan los FPS",
+      "description": "Automatically enables reduced effects (particles, trails, glow) when average FPS falls below the target. / Activa automáticamente efectos reducidos (partículas, estelas, glow) cuando los FPS promedio bajan del objetivo.",
+      "default": true
+    },
+    "target-fps": {
+      "type": "int",
+      "name": "Target FPS / FPS objetivo",
+      "description": "FPS threshold used by Auto mode. / Umbral de FPS usado por el modo automático.",
+      "default": 60,
+      "min": 30,
+      "max": 360
+    }
   }
 }

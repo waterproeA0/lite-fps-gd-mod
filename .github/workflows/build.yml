@@ -50,7 +50,7 @@ jobs:
         with:
           tag: ${{ github.ref_name }}
           name: "Lite FPS ${{ github.ref_name }}"
-          body: "Compilado automáticamente para Geometry Dash 2.2091 (Geode 6.0.0)"
+          body: "Compilado automáticamente para Geometry Dash 2.2091 (Geode 6.0.0) - v0.2.0 con más optimizaciones"
           artifacts: "release-files/*"
           draft: false
           prerelease: false
