@@ -215,7 +215,7 @@ class $modify(CCParticleSystemQuad) {
         CCParticleSystemQuad::draw();
     }
 
-    bool initWithTotalParticles(unsigned int numberOfParticles) {
+    bool initWithTotalParticles(unsigned int numberOfParticles, bool unk) {
         if (numberOfParticles > 8u) {
             const float multiplier = getParticleBudgetMultiplier();
             if (multiplier < 0.999f) {
@@ -225,7 +225,7 @@ class $modify(CCParticleSystemQuad) {
                 numberOfParticles = std::max(4u, reduced);
             }
         }
-        return CCParticleSystemQuad::initWithTotalParticles(numberOfParticles);
+        return CCParticleSystemQuad::initWithTotalParticles(numberOfParticles, unk);
     }
 };
 
