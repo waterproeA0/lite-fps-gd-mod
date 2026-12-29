@@ -707,13 +707,15 @@ class LiteFPSGuidebookPopup : public geode::Popup {
     CCMenu* m_navigationMenu = nullptr;
 
     void addBookButton(std::string const& text, int tag, float x, float y, float scale = 0.34f) {
-        auto item = CCMenuItemFont::create(text.c_str(), this, menu_selector(LiteFPSGuidebookPopup::onControl));
-        if (!item) return;
-        item->setTag(tag);
-        item->setScale(scale);
-        item->setPosition(CCPointMake(x, y));
-        m_controlMenu->addChild(item);
-    }
+#if !LFB_BUILD_IOS
+    auto item = CCMenuItemFont::create(text.c_str(), this, menu_selector(LiteFPSGuidebookPopup::onControl));
+    if (!item) return;
+    item->setTag(tag);
+    item->setScale(scale);
+    item->setPosition(CCPointMake(x, y));
+    m_controlMenu->addChild(item);
+#endif
+}
 
     void rebuildControls() {
         if (!m_controlMenu) return;
@@ -948,11 +950,13 @@ class LiteFPSGuidebookPopup : public geode::Popup {
         m_navigationMenu = CCMenu::create();
         if (m_navigationMenu) {
             m_navigationMenu->setPosition(CCPointZero);
-            m_mainLayer->addChild(m_navigationMenu, 6);
-            auto previous = CCMenuItemFont::create("< PREV", this, menu_selector(LiteFPSGuidebookPopup::onPrevious));
-            auto next = CCMenuItemFont::create("NEXT >", this, menu_selector(LiteFPSGuidebookPopup::onNext));
-            if (previous) { previous->setScale(0.34f); previous->setPosition(CCPointMake(66.f, 18.f)); m_navigationMenu->addChild(previous); }
-            if (next) { next->setScale(0.34f); next->setPosition(CCPointMake(264.f, 18.f)); m_navigationMenu->addChild(next); }
+        m_mainLayer->addChild(m_navigationMenu, 6);
+#if !LFB_BUILD_IOS
+        auto previous = CCMenuItemFont::create("< PREV", this, menu_selector(LiteFPSGuidebookPopup::onPrevious));
+        auto next = CCMenuItemFont::create("NEXT >", this, menu_selector(LiteFPSGuidebookPopup::onNext));
+        if (previous) { previous->setScale(0.34f); previous->setPosition(CCPointMake(66.f, 18.f)); m_navigationMenu->addChild(previous); }
+        if (next) { next->setScale(0.34f); next->setPosition(CCPointMake(264.f, 18.f)); m_navigationMenu->addChild(next); }
+#endif
         }
         m_pageCount = CCLabelBMFont::create("1 / 7", "bigFont.fnt");
         if (m_pageCount) {
@@ -1006,10 +1010,12 @@ class $modify(LiteFPSLevelInfoLayer, LevelInfoLayer) {
         auto uldmLabel = CCLabelBMFont::create("ULTRA LOW DETAIL", "bigFont.fnt");
         if (uldmLabel) { uldmLabel->setScale(0.27f); uldmLabel->setAnchorPoint(CCPointMake(0.f, 0.5f)); uldmLabel->setPosition(CCPointMake(-39.f, 48.f)); menu->addChild(uldmLabel); }
 
+#if !LFB_BUILD_IOS
         auto guide = CCMenuItemFont::create("OPEN GUIDEBOOK", this, menu_selector(LiteFPSLevelInfoLayer::onOpenGuidebook));
         if (guide) { guide->setScale(0.42f); guide->setPosition(CCPointMake(0.f, 8.f)); menu->addChild(guide); }
         auto settings = CCMenuItemFont::create("GEODE SETTINGS", this, menu_selector(LiteFPSLevelInfoLayer::onOpenSettings));
         if (settings) { settings->setScale(0.36f); settings->setPosition(CCPointMake(0.f, -24.f)); menu->addChild(settings); }
+#endif
 
         auto status = CCLabelBMFont::create(s_cfg.profile == "Vanilla" ? "VANILLA FIDELITY" : "EXPERIMENTAL PROFILE", "bigFont.fnt");
         if (status) { status->setScale(0.24f); status->setPosition(CCPointMake(0.f, -62.f)); menu->addChild(status); }
