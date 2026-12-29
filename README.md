@@ -63,7 +63,14 @@ src/
 
 ## Trigger safety
 
-Move, Rotate, Scale, Pulse, Color, Alpha, Follow, Spawn, Stop, Toggle, Camera triggers, Area Move/Rotate/Scale/Fade/Tint and other Geometry Dash 2.2 triggers are **not bypassed, paused or simplified**. Lite FPS reduces only visual work (particles, trails, off-screen rendering). Bismuth trigger optimizations are **stubs with fallback to original behavior** until equivalence is verified.
+Move, Rotate, Scale, Pulse, Color, Alpha, Follow, Spawn, Stop, Toggle, Camera triggers, Area Move/Rotate/Scale/Fade/Tint and other Geometry Dash 2.2 triggers are **not bypassed, paused or simplified**. Lite FPS reduces only visual work (particles, trails, off-screen rendering). 
+
+**Phase 3 audit**: All 16 trigger families identified. Each has a stub with fallback to original behavior. Trigger optimizations require verification of equivalence before activation. The Bismuth decomp code uses internal GD structures not available via Geode 6.x public API, so optimizations are limited to:
+- Caching of group lookups (conservative)
+- Avoiding redundant dirtify calls
+- No changes to trigger calculation, easing, timing, or execution order
+
+See `PHASE3_LOG.md` for detailed audit results.
 
 ---
 
