@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
-project(LiteFPSBismuth VERSION 0.4.6 LANGUAGES CXX)
+project(LiteFPSBismuth VERSION 0.5.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

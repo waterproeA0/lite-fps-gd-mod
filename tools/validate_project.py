@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static validation for Lite FPS + Bismuth Mobile 0.4.6."""
+"""Static validation for Lite FPS + Bismuth Mobile 0.5.2."""
 import json
 import pathlib
 import re
@@ -7,7 +7,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 errors = []
-VERSION = "0.4.6"
+VERSION = "0.5.2"
 
 try:
     meta = json.loads((ROOT / "mod.json").read_text(encoding="utf-8"))
@@ -34,6 +34,26 @@ if meta.get("gd", {}).get("android") != "2.2091":
 if meta.get("gd", {}).get("win") != "2.2091":
     errors.append("Windows GD target must be 2.2091")
 
+# Geode-facing metadata and UI language checks.
+if meta.get("name") != "Lite FPS + Bismuth Mobile":
+    errors.append("Geode display name is missing or outdated")
+if not meta.get("description") or len(meta.get("description", "")) < 80:
+    errors.append("Geode listing description is too short")
+if settings.get("ui-language", {}).get("one-of") != ["English", "Spanish"]:
+    errors.append("Language setting must expose English and Spanish")
+if settings.get("ui-language", {}).get("default") != "English":
+    errors.append("Language setting must default to English")
+if settings.get("frame-interpolation-lab", {}).get("default") is not False:
+    errors.append("Experimental Frame Lab must default to off")
+for setting_id, spec in settings.items():
+    if isinstance(spec, dict):
+        name = spec.get("name", "")
+        description = spec.get("description", "")
+        if any(word in name for word in ("Español", "Idioma", "Recortar", "Sin ")):
+            errors.append(f"Geode setting {setting_id} contains a non-English name")
+        if "ES:" in description or "¿" in description or "¡" in description:
+            errors.append(f"Geode setting {setting_id} contains Spanish metadata")
+
 setting_ids = {key for key, value in settings.items() if isinstance(value, dict) and "type" in value}
 referenced_settings = set(re.findall(r'getSettingValue<[^>]+>\("([^"]+)"\)', main))
 missing_settings = sorted(referenced_settings - setting_ids)
@@ -53,7 +73,7 @@ if settings.get("cull-particles", {}).get("default") is not False:
     errors.append("Particle culling must default to off for low-overhead startup")
 if settings.get("fast-load", {}).get("default") is not False:
     errors.append("Fast particle reduction must default to off")
-if "int targetFps = 30" not in main:
+if "int targetFps = 60" not in main:
     errors.append("Initial adaptive target must match the metadata default")
 if "std::stoi(targetFpsStr)" in main:
     errors.append("Unsafe target FPS parsing remains")
@@ -63,11 +83,40 @@ if "Unlock" in main or "unlockFps" in main:
     errors.append("Source still contains the non-functional Unlock FPS path")
 if "return false;" not in (ROOT / "src/bismuth/batching.cpp").read_text(encoding="utf-8"):
     errors.append("Bismuth batching must remain disabled until implemented and tested")
-if "onOpenInfo" not in main or "FLAlertLayer::create" not in main:
+if "onOpenInfoPage" not in main or "FLAlertLayer::create" not in main:
     errors.append("Language-aware in-game help popup is missing")
+if "smoothframe-enabled" not in referenced_settings or "smoothframe-diagnostics" not in referenced_settings or "ui-language" not in referenced_settings or "frame-interpolation-lab" not in referenced_settings:
+    errors.append("SmoothFrame settings are not wired to runtime")
+if "updateAdaptiveTier(fields->averageFrameTime, sample)" not in main or "frameTimeJitterSum" not in main:
+    errors.append("SmoothFrame frame-time telemetry is missing")
+if "trigger-diagnostics" not in settings or settings.get("trigger-diagnostics", {}).get("default") is not False:
+    errors.append("Trigger diagnostics must exist and default to off")
+for fn in ("processMoveActions", "processRotationActions", "processTransformActions", "processAreaActions"):
+    if fn not in main:
+        errors.append(f"Missing observational hook for {fn}")
+if "profileTrigger(TriggerMetricID::Move" not in main or "profileTrigger(TriggerMetricID::MoveStep" not in main or "profileTrigger(TriggerMetricID::Rotate" not in main:
+    errors.append("Trigger timing wrappers are missing")
+if "numeric_limits<uint64_t>::max()" not in main or "Saturating counters" not in main:
+    errors.append("Trigger diagnostics counters must use overflow-safe saturation")
+if "processPulseActions" in main:
+    errors.append("Do not claim or hook Pulse without its separate validated manager path")
+if "p95Ms" not in main or "p50Ms" not in main:
+    errors.append("Frame Lab percentile telemetry is missing")
+if "frameTimeWindowCursor" not in main or "Ring buffer" not in main:
+    errors.append("Frame Lab sampler must use a constant-time ring buffer")
+if "update-delta" not in main:
+    errors.append("Frame Lab telemetry must identify update-delta sampling")
+if "Keep the diagnostics window intact across settings refreshes" not in main:
+    errors.append("SmoothFrame diagnostics window must survive periodic settings refresh")
 if "s_lastReportedProfile" not in main:
     errors.append("Preset activation feedback is missing")
-if "FRAME GENERATION" not in main or not any(term in main.lower() for term in ("motion data", "motion vectors")):
+if "geode::openSettingsPopup(Mod::get())" not in main:
+    errors.append("Help panel does not link directly to the full settings popup")
+if "FRAME_SAMPLE_MAX = 1.5f" not in main or "std::clamp(sample, 0.001f, FRAME_SAMPLE_MAX)" not in main:
+    errors.append("Adaptive system still discards extremely slow frame samples")
+if "onOpenInfoPage" not in main or "VISUALS & MEMORY" not in main or "FRAME LAB" not in main:
+    errors.append("Category-based help panel is missing")
+if "FRAME LAB - EXPERIMENTAL FEATURE" not in main or "synthetic frames OFF" not in main or "motion estimation" not in main.lower():
     errors.append("Frame-generation limitations must be explained in the help popup")
 for key, spec in settings.items():
     if isinstance(spec, dict) and spec.get("type") in ("int", "float"):
@@ -93,5 +142,11 @@ print(" - Trigger execution: original Geometry Dash behavior preserved")
 print(" - Bismuth batching: disabled scaffold; renderer not yet integrated")
 print(" - Preset activation feedback: present")
 print(" - Min/max explanations: checked for every numeric setting")
-print(" - Language-aware help popup: present; native Geode metadata remains bilingual")
+print(" - Category-based help panel: present; Geode setting metadata is English-only")
+print(" - Language selector: English / Spanish")
+print(" - Trigger diagnostics: opt-in original Move/Move-step/Rotate/Transform/Area timing; nested Move-step is separately labeled")
+print(" - Pulse trigger timing: explicitly excluded pending separate manager-hook validation")
+print(" - Frame Lab: ring-buffer p50/p95 update-delta telemetry only; no synthetic frames")
+print(" - SmoothFrame: frame-time telemetry and jitter diagnostics present")
+print(" - Frame pacing/refresh-rate changes: require Android launcher integration")
 print(" - Frame generation: explicitly not implemented; feasibility limits documented")

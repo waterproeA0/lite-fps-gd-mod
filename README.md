@@ -1,49 +1,31 @@
-# Lite FPS + Bismuth Mobile 0.4.6
+# Lite FPS + Bismuth Mobile 0.5.1
 
-Stability and configuration update based on the 0.4.5 source for Geometry Dash 2.2091 and Geode 6.x.
+A Geometry Dash 2.2091 / Geode 6.x performance and visual-workload mod. The Android path targets OpenGL ES; Vulkan is not required.
 
-**Targets:** Windows x64, Android ARMv7, Android ARM64.  
-**Android graphics API:** OpenGL ES. Vulkan is not required.
+## What is included
 
-## 0.4.6 changes
+- **Intelligent, Balanced, Aggressive, and Custom profiles** for optional particle workload.
+- **A compact in-game control panel** with clearly separated Overview, Visuals & Memory, SmoothFrame, Trigger Performance, and Frame Lab sections, plus direct access to Geode settings.
+- **English-only Geode configuration metadata.** The Language setting is an enum with `English` and `Spanish`; Spanish changes the in-game help copy and diagnostic messages only.
+- **SmoothFrame sampling and diagnostics** for frame time and jitter. The adaptive controller uses sustained pressure and gradual recovery and only changes optional particle work.
+- **Experimental Frame Lab** that records update-delta statistics and jitter for future research and displays a warning when enabled.
+- **Trigger Diagnostics** for original Move, Rotate, Transform/Scale, and Area processing passes. It measures; it does not optimize or alter trigger execution. Pulse is not included yet.
 
-- Added a language-aware in-game Help popup (English/Spanish) beside the existing ULDM control on online level information pages.
-- Expanded every numeric setting description with the meaning of its minimum and maximum values, plus when the option is active.
-- Added one-time activation feedback when a profile changes, in the language selected by the user.
-- Made Balanced preset retain the original per-system particle cap while using its configurable particle budget (default 85%) for newly created systems.
-- Kept Custom settings intact; presets affect runtime configuration rather than overwriting the user's saved individual settings.
-- Added a documented feasibility decision for Frame Generation: not implemented because this mod does not own the full GD render/present pipeline or reliable per-object motion vectors.
+## Frame Lab status — read before enabling
 
-## Profiles and their actual effect
+Frame Lab is an early research/telemetry mode, **not a frame generator**. It currently measures game update-delta intervals, including average and p50/p95 values, plus jitter; these are not direct physical display-presentation measurements. It does not capture or blend the final framebuffer, estimate motion, synthesize intermediate frames, alter presentation timing, or guarantee a smoother image or higher FPS. It is disabled by default.
 
-- **Intelligent:** starts with the original visual pipeline. If frame-time remains over target, it moves through adaptive particle budgets. Higher tiers can throttle some particle drawing and cosmetic camera shake.
-- **Balanced:** reduces particle capacity of newly created systems using `Balanced Budget` (default 85%). It does not retroactively resize existing systems.
-- **Aggressive:** strongly reduces new particle capacity, skips some particle draw calls, and can hide trails/off-screen sprite drawing. It changes the visual appearance more noticeably.
-- **Custom:** uses the individual saved options.
+A real interpolator would need a reliable final-frame capture path, motion estimation, an OpenGL ES image-processing path, and coordination with the EGL/presentation boundary. It would then need testing for latency, ghosting, music synchronization, GPU/RAM cost, and thermal stability. Simple frame duplication or blending is deliberately not advertised as frame generation.
 
-Presets are loaded at level initialization and re-read during gameplay at the existing low-frequency settings refresh. A preset may look almost identical in a level with few or no particle systems. That is expected; the mode does not manufacture a workload to demonstrate its effect.
+## Important performance limits
 
-## Language behavior
-
-The `Language / Idioma` switch now selects Spanish or English for the in-game Help popup and diagnostic messages. Geode's native setting names/descriptions are loaded from static `mod.json` metadata and cannot be dynamically relabelled by this boolean setting; therefore those descriptions are provided bilingually. This limitation is stated in the setting itself and in the Help popup.
-
-## Frame Generation decision
-
-**Not implemented in 0.4.6.** The current mod hooks selected draw methods but does not capture the complete final frame or control the game's presentation loop. It also has no reliable motion vectors for Geometry Dash's independently moving objects, effects, particles, and triggers. A simple blend/duplicate-frame effect is not true frame generation: it can cause ghosting and input/music latency while adding GPU work. A proper motion-interpolation renderer would be a separate, high-risk graphics project and cannot currently be justified for this low-overhead Android mod.
-
-This release does not claim AI frame generation, synthetic FPS, display-refresh unlocking, or a frame-rate gain.
-
-## Bismuth Mobile status — important
-
-The Android GLES source provides guarded capability detection and GL resource helpers only. The custom Bismuth renderer, object batching, and shader pipeline are **not connected to Geometry Dash's rendering path**. Batching remains disabled. Shader files are reference assets, not active optimizations.
-
-## Trigger status
-
-Trigger files remain documentation stubs. They do not replace or skip Geometry Dash's trigger processing. Move, Rotate, Scale, Pulse, Color, Alpha, Follow, Spawn, Stop, Toggle, Camera, and Area trigger execution remain original. No trigger speed-up is claimed in 0.4.6.
+- 60 FPS is a target budget of about 16.67 ms per frame, not a guarantee.
+- Intelligent mode changes optional particle work; it does not reduce the level's total object count or optimize the original trigger engine.
+- Trigger execution, physics, collisions, input, and audio timing are not replaced by a custom trigger engine. Trigger Diagnostics only times selected original processing passes; see `TRIGGER_PROFILING_0.5.1.md`. This adds a small instrumentation cost while enabled.
+- Android frame pacing and refresh-rate requests belong at the launcher/presentation layer. This mod does not claim to unlock FPS or change display Hz.
+- The Android Bismuth files are still a capability scaffold. The full Bismuth renderer and batching path are not connected to Geometry Dash's draw pipeline yet.
 
 ## Build
-
-Set `GEODE_SDK` to the matching Geode SDK and build with CMake. The included GitHub Actions workflow provides Win64, Android32, and Android64 targets.
 
 ```bash
 python3 tools/validate_project.py
@@ -51,15 +33,21 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-Static validation is not a substitute for compiling with the real Geode SDK or testing on a physical Android device.
+A matching Geode SDK is required. Static validation is not a substitute for a real SDK build or physical-device testing.
 
-## Validation still required
+## Required validation on Android64
 
-- Build with the exact Geode SDK installed on the target device.
-- Install on Android64 and verify launch, settings, level load, editor, practice, retry, and long sessions.
-- Compare identical scenes with the mod disabled, enabled with Intelligent, Balanced, and Aggressive.
-- Record median, p95 and p99 frame time over repeat runs, not a single FPS counter.
-- Verify the HELP/AYUDA button and language switch on an actual device.
-- Check every culling option individually for missing HUD/effects or edge pop-in.
+1. Confirm the control panel fits the level-info screen in landscape and portrait layouts.
+2. Open every help section and test English/Spanish switching.
+3. Toggle Frame Lab from the in-game panel and from Geode settings; verify the warning appears on activation.
+4. Confirm Frame Lab logs update-delta statistics but does not change rendered output or game timing.
+5. Enable Trigger Diagnostics and compare average/max CPU time and call counts on the same level. Disable it again for normal play.
+6. Compare disabled / Intelligent / Balanced / Aggressive on the same levels.
+7. Record average and p95/p99 frame time, jitter, input response, audio sync, memory, and thermal behavior.
 
-No FPS result is guaranteed. Performance depends on device, thermal state, refresh rate, level, and other active mods.
+No FPS gain or device compatibility is claimed until tested with the matching Geode SDK and an actual device.
+
+
+## Trigger Diagnostics 0.5.1
+
+The opt-in profiler measures original Move, Rotate, Transform/Scale, and Area passes. Pulse remains outside the profiler for now. It does not optimize or alter any trigger. Disable it for normal play.
