@@ -21,7 +21,7 @@ namespace {
     // low frequency; no Mod::get()/JSON work is done per sprite or particle.
     struct RuntimeSettings {
         std::string profile = "Intelligent";
-        std::string language = "English";
+        bool languageSpanish = false;
         bool cullParticles = true;
         bool cullSprites = true;
         bool cullEditor = true;
@@ -52,7 +52,7 @@ namespace {
     RuntimeSettings s_cfg;
     bool s_fastLoading = false;
     int s_adaptiveTier = 0; // 0=full, 1=light, 2=strong, 3=maximum
-    uint64_t s_renderFrame = 0;
+    uint64_t s_renderFrame = 0;\n\n    // Tracking for Custom mode detection\n    std::string s_lastProfile = \"Intelligent\";\n    int s_lastTargetFps = 24;\n    int s_lastParticleQuality = 85;\n    int s_lastMaxParticles = 512;\n    bool s_lastReduceParticles = true;\n    bool s_lastNoTrails = false;\n    bool s_lastCullParticles = true;\n    bool s_lastCullSprites = true;\n    bool s_lastEnableAdaptive = true;\n    bool s_lastUltraLowDetail = false;
     constexpr float FRAME_SAMPLE_MAX = 0.5f;
     constexpr float SETTINGS_REFRESH_INTERVAL = 0.75f;
 
@@ -64,7 +64,7 @@ namespace {
     void refreshSettings() {
         auto mod = Mod::get();
         s_cfg.profile = mod->getSettingValue<std::string>("profile");
-        s_cfg.language = mod->getSettingValue<std::string>("language");
+        s_cfg.languageSpanish = mod->getSettingValue<bool>("language");
         s_cfg.cullParticles = mod->getSettingValue<bool>("cull-particles");
         s_cfg.cullSprites = mod->getSettingValue<bool>("cull-sprites");
         s_cfg.cullEditor = mod->getSettingValue<bool>("cull-editor");
@@ -91,10 +91,40 @@ namespace {
         s_cfg.intelligentTier2Budget = static_cast<int>(mod->getSettingValue<int64_t>("budget-intelligent-2"));
         s_cfg.intelligentTier3Budget = static_cast<int>(mod->getSettingValue<int64_t>("budget-intelligent-3"));
 
-        if (s_cfg.profile != "Intelligent" && s_cfg.profile != "Balanced" && s_cfg.profile != "Aggressive")
+        if (s_cfg.profile != "Intelligent" && s_cfg.profile != "Balanced" && s_cfg.profile != "Aggressive" && s_cfg.profile != "Custom")
             s_cfg.profile = "Intelligent";
-        if (s_cfg.language != "English" && s_cfg.language != "Espa\xC3\xB1ol")
-            s_cfg.language = "English";
+
+        // Detect if user manually changed a setting while in a preset mode\n        // If so, switch to Custom\n        if (s_lastProfile != \"Custom\" && s_lastProfile == s_cfg.profile) {\n            bool changed = false;\n            if (s_cfg.targetFps != s_lastTargetFps) changed = true;\n            if (s_cfg.particleQuality != s_lastParticleQuality) changed = true;\n            if (s_cfg.maxParticlesPerSystem != s_lastMaxParticles) changed = true;\n            if (s_cfg.reduceParticles != s_lastReduceParticles) changed = true;\n            if (s_cfg.noTrails != s_lastNoTrails) changed = true;\n            if (s_cfg.cullParticles != s_lastCullParticles) changed = true;\n            if (s_cfg.cullSprites != s_lastCullSprites) changed = true;\n            if (s_cfg.enableAdaptive != s_lastEnableAdaptive) changed = true;\n            if (s_cfg.ultraLowDetail != s_lastUltraLowDetail) changed = true;\n            if (changed) {\n                s_cfg.profile = \"Custom\";\n                mod->setSettingValue<std::string>(\"profile\", \"Custom\");\n            }\n        }\n\n        // Apply preset values when not in Custom mode
+        if (s_cfg.profile == "Intelligent") {
+            s_cfg.targetFps = 24;
+            s_cfg.particleQuality = 85;
+            s_cfg.maxParticlesPerSystem = 512;
+            s_cfg.reduceParticles = true;
+            s_cfg.noTrails = false;
+            s_cfg.cullParticles = true;
+            s_cfg.cullSprites = true;
+            s_cfg.enableAdaptive = true;
+        } else if (s_cfg.profile == "Balanced") {
+            s_cfg.targetFps = 30;
+            s_cfg.particleQuality = 100;
+            s_cfg.maxParticlesPerSystem = 1024;
+            s_cfg.reduceParticles = true;
+            s_cfg.noTrails = false;
+            s_cfg.cullParticles = true;
+            s_cfg.cullSprites = true;
+            s_cfg.enableAdaptive = false;
+        } else if (s_cfg.profile == "Aggressive") {
+            s_cfg.targetFps = 20;
+            s_cfg.particleQuality = 40;
+            s_cfg.maxParticlesPerSystem = 128;
+            s_cfg.reduceParticles = true;
+            s_cfg.noTrails = true;
+            s_cfg.cullParticles = true;
+            s_cfg.cullSprites = true;
+            s_cfg.enableAdaptive = false;
+            s_cfg.ultraLowDetail = true;
+        }
+        // Custom mode: use user-set values (no override)
         s_cfg.targetFps = std::clamp(s_cfg.targetFps, 20, 60);
         s_cfg.particleQuality = std::clamp(s_cfg.particleQuality, 30, 100);
         s_cfg.maxParticlesPerSystem = std::clamp(s_cfg.maxParticlesPerSystem, 32, 4096);
@@ -109,6 +139,18 @@ namespace {
         s_cfg.intelligentTier1Budget = std::clamp(s_cfg.intelligentTier1Budget, 40, 100);
         s_cfg.intelligentTier2Budget = std::clamp(s_cfg.intelligentTier2Budget, 20, 90);
         s_cfg.intelligentTier3Budget = std::clamp(s_cfg.intelligentTier3Budget, 10, 70);
+
+        // Update tracking variables for Custom mode detection
+        s_lastProfile = s_cfg.profile;
+        s_lastTargetFps = s_cfg.targetFps;
+        s_lastParticleQuality = s_cfg.particleQuality;
+        s_lastMaxParticles = s_cfg.maxParticlesPerSystem;
+        s_lastReduceParticles = s_cfg.reduceParticles;
+        s_lastNoTrails = s_cfg.noTrails;
+        s_lastCullParticles = s_cfg.cullParticles;
+        s_lastCullSprites = s_cfg.cullSprites;
+        s_lastEnableAdaptive = s_cfg.enableAdaptive;
+        s_lastUltraLowDetail = s_cfg.ultraLowDetail;
     }
 
     bool isOutsideViewport(CCNode* node, float margin) {
@@ -343,7 +385,7 @@ class $modify(LiteFPSPlayLayer, PlayLayer) {
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - start
         ).count();
-        if (s_cfg.language == "Espa\xC3\xB1ol") {
+        if (s_cfg.languageSpanish) {
             log::info("Lite FPS: carga del nivel = {} ms. El resultado depende del nivel y del dispositivo.", elapsed);
         } else {
             log::info("Lite FPS: level load = {} ms. Results depend on the level and device.", elapsed);

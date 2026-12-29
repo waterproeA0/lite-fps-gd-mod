@@ -33,18 +33,15 @@
       "one-of": [
         "Intelligent",
         "Balanced",
-        "Aggressive"
+        "Aggressive",
+        "Custom"
       ]
     },
     "language": {
-      "type": "string",
-      "name": "Language / Idioma",
-      "description": "Choose English or Español for Lite FPS messages. / Elige English o Español para los mensajes de Lite FPS.",
-      "default": "Español",
-      "one-of": [
-        "English",
-        "Español"
-      ]
+      "type": "bool",
+      "name": "Spanish / Español",
+      "description": "Switch Lite FPS messages to Spanish. Default is English. / Cambia los mensajes de Lite FPS a español. Por defecto es inglés.",
+      "default": false
     },
     "ultra-low-detail": {
       "type": "bool",
