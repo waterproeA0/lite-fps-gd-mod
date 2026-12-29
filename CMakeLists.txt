@@ -41,7 +41,7 @@ if (ANDROID)
     find_library(LFB_GLES_LIBRARY GLESv3 REQUIRED)
     find_library(LFB_ANDROID_LOG_LIBRARY log REQUIRED)
     find_library(LFB_DL_LIBRARY dl REQUIRED)
-    target_link_libraries(${PROJECT_NAME} PRIVATE
+    target_link_libraries(${PROJECT_NAME}
         ${LFB_EGL_LIBRARY}
         ${LFB_GLES_LIBRARY}
         ${LFB_ANDROID_LOG_LIBRARY}
