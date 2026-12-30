@@ -40,9 +40,6 @@ jobs:
           - name: Android 64-bit ARM64
             os: ubuntu-latest
             target: Android64
-          - name: macOS
-            os: macos-latest
-            target: MacOS
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

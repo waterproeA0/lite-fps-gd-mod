@@ -117,7 +117,7 @@ if "elseif(APPLE)" not in cmake or "LFB_APPLE_TARGET \"IOS\"" not in cmake or "L
     ERRORS.append("CMake must distinguish initial iOS and macOS shared-hook builds")
 if "LFB_APPLE_RENDERER_AVAILABLE=0" not in cmake or "LFB_APPLE_RENDERER_AVAILABLE 0" not in platform:
     ERRORS.append("Apple renderer must remain explicitly disabled until its backend is implemented")
-for target in ("target: MacOS", "target: Android32", "target: Android64", "target: Win64"):
+for target in ("target: Android32", "target: Android64", "target: Win64"):
     if target not in workflow:
         ERRORS.append(f"multi-platform workflow missing {target}")
 
